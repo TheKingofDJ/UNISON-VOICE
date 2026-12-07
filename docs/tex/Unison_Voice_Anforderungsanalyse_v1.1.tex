@@ -1,0 +1,463 @@
+% Anforderungsanalyse (Zielgruppen- und Bedarfsanalyse), Version 1.1
+% Übersetzen im Ordner docs/tex:  lualatex Unison_Voice_Anforderungsanalyse_v1.1.tex  (zweimal)
+\documentclass[a4paper]{article}
+\usepackage{unisonvoice}
+\usepackage{needspace}
+\usepackage{xurl}
+\urlstyle{same}
+\hypersetup{pdftitle={Unison Voice · Anforderungsanalyse (Version 1.1)},
+  pdfauthor={Unison Voice Team},
+  pdfsubject={Anforderungsanalyse: Zielgruppen- und Bedarfsanalyse}}
+\uvfooter{Unison Voice \enspace·\enspace Anforderungsanalyse \enspace·\enspace Version 1.1 vom 07.12.2026 \enspace·\enspace intern, nicht zur Weitergabe}
+
+% Kopfzeile fett für einspaltige Personentabellen (uvmeta) nicht nötig; Persona-Kopf:
+\newcommand\persona[3]{\needspace{8\baselineskip}\subsection{#1}{\uvsmallfont\color{uvteal}#2\par}\vspace{2pt}{\itshape #3\par}}
+
+\begin{document}
+
+\uvtitle{Anforderungsanalyse}{Zielgruppen- und Bedarfsanalyse · Version 1.1, abgeglichen mit der Zweckbestimmung v1.0.1}
+
+\begin{uvmeta}{}
+Stand & 07.12.2026, Arbeitsstand für die INDIS-Session am 08.12.2026 \\
+Version & 1.1. Ersetzt Version 1.0 vom 22.10.2026 („Anforderungsanalyse, Teil 1: Zielgruppenanalyse“) \\
+Projekt & INDIS Challenge „AI Translates Unique Voices“ (SDG 3 und 10), DHBW 2026/27 \\
+Team & Zhale Daud, Mira Holzer, Jonathan, Ayush; verantwortlich laut Notion: Jonathan und Mira \\
+INDIS-Coach & Dr. Marcella Rosenberger \\
+Status & Bedürfnisse, Personas und Annahmen sind Hypothesen. Stand 07.12.2026 ist in Notion noch kein durchgeführtes Interview dokumentiert; die Prüfung steht aus (Abschnitt 11) \\
+Grundlage & Zweckbestimmung v1.0.1 (maßgeblich für Zielgruppe und Funktionsumfang); Entscheidungen vom 19.11.2026 (Weekly) und vom 25.11.2026; INDIS-Übung „Zielgruppe, Standardperson \& Annahmen“ (25.11.2026); Workshop „6 Bedürfnisse“ (25.11.2026); Architektur v2.1; Lizenztabelle und Datensatz-Prüfung (18.11.2026); Datenregel und DSGVO-Notiz von Ayush; Recherche „Kinder und Jugendliche als Nutzende“ (18.11.2026); Questionaire Prep; Version 1.0 mit den Quellen [1] bis [25] \\
+Änderungen & Zielgruppe nach der Zweckbestimmung: Erwachsene ab 18 mit Dysarthrie oder Sprechapraxie. Neu: Segment A3 Sprechapraxie, Persona Erika, Standardperson und Ränder aus der INDIS-Übung, KIT-Forschungs-App im Lösungsvergleich, Abgleichtabelle mit der Zweckbestimmung (Abschnitt 8). Anforderungen: Z-04, Z-06 und Z-14 geändert, Z-20 bis Z-28 neu, Z-12 und Z-19 verschoben, Z-16 und Z-18 gestrichen. Veraltete Termine, Zahlen und Zuständigkeiten korrigiert \\
+\end{uvmeta}
+
+\begin{uvhint}
+\textbf{Hinweis:} Diese Analyse ist eine Sekundäranalyse. Die Personas sind fiktiv, aber aus recherchierten Daten abgeleitet. Zahlen stammen aus unterschiedlichen Jahren und Erhebungen und überschneiden sich teilweise; Schätzungen sind gekennzeichnet. Rechtliche Aussagen sind keine Rechtsberatung und werden in der geplanten Rechtsberatung (DHBW-Gründungszentrum oder IHK) geprüft.
+\end{uvhint}
+
+\section*{Kernergebnisse auf einen Blick}
+
+\begin{uvcore}
+\begin{enumerate}
+\item \textbf{Zielgruppe nach der Zweckbestimmung.} Erwachsene ab 18 mit motorischen Sprechstörungen, also Dysarthrie und Sprechapraxie. Unison Voice macht eine undeutliche Aussprache verständlich und ergänzt keine Inhalte. Aphasie und Stottern gehören nicht zur Zielgruppe; Kinder und Jugendliche sind eine spätere Erweiterung.
+\item \textbf{Relevante Größe.} Allein über Parkinson, Schlaganfall, Multiple Sklerose und ALS ergeben sich grob 0,5 bis 0,7 Millionen Menschen mit Dysarthrie in Deutschland. Die Sprechapraxie kommt hinzu, ist aber nicht beziffert.
+\item \textbf{Zwei Seiten im Gespräch.} Die sprechende Person nutzt die App, die zuhörende Person, oft fremd, erlebt sie mit. Beide brauchen eine eigene Gestaltung.
+\item \textbf{Lücke: Deutsch und spontane Alltagsgespräche.} Bestehende Lösungen sind englischsprachig, auf trainierte Phrasen begrenzt oder für die Gerätesteuerung gebaut. Die Forschungs-App des KIT zeigt, dass Personalisierung für einen deutschen Sprecher funktioniert; ein Werkzeug für viele Menschen gibt es nicht.
+\item \textbf{Ältere, oft motorisch eingeschränkte Hauptgruppe.} Sehr einfache Bedienung, Einhandbedienung und die Einbindung von Angehörigen sind Pflicht.
+\item \textbf{Kontrolle über die Ausgabe.} Das größte Risiko ist ein flüssiger, aber falscher Satz. Deshalb wählt die Person zwischen drei Ausgabemodi, die Prüfung vor der Ausgabe ist voreingestellt, und die App zeigt Unsicherheit an, statt sie zu verbergen.
+\end{enumerate}
+\end{uvcore}
+
+\section{Ausgangslage und Ziel der Analyse}
+
+\subsection{Projektkontext}
+Menschen mit Sprechbeeinträchtigungen werden im Alltag oft nicht verstanden, vor allem von Personen, die sie nicht kennen. Aus Unsicherheit oder Angst vor Missverständnissen meiden viele Betroffene Gespräche mit Fremden, was zu sozialer Isolation führen kann. Ziel der INDIS Challenge ist eine KI-Assistenz, die auf die individuelle Sprechweise einer Person trainiert wird und ihre Äußerungen in eine für andere verständliche Form „übersetzt“.
+
+Unser Leitbild aus dem Kick-off lautet „Enabling everyone to communicate“. Daraus folgen Autonomie, Inklusion, Kosteneffizienz und Datenschutz. Unser Kernsatz für die Außenkommunikation: \emph{Jede Stimme verdient es, verstanden zu werden.}
+
+\subsection{Einordnung in die INDIS-Anforderungsanalyse}
+Laut INDIS-Session 1 (20.10.2026) besteht die Anforderungsanalyse aus Zielgruppen- und Bedarfsanalyse. Sie schafft ein gemeinsames Verständnis, senkt Kosten und Risiken und priorisiert Anforderungen nach Muss, Soll und Kann. INDIS empfiehlt, Zielgruppen zu definieren, als Personas zu konkretisieren, je Segment eine Empathy Map zu erstellen und bewusst die Ränder zu betrachten. Seit dem 25.11.2026 ist die Zweckbestimmung der verbindliche Rahmen: Jede Anforderung muss zu ihr passen (Abschnitt 8).
+
+\subsection{Methodik und Grenzen}
+\begin{itemize}
+\item \textbf{Interne Quellen:} Notion-Workspace „Unison Voice – INDIS“ (siehe Grundlage oben), One Pager, INDIS-Präsentation Session 1.
+\item \textbf{Desk Research:} Fachgesellschaften und Verbände, Statistik, Fachliteratur und Herstellerangaben (Quellenverzeichnis).
+\item \textbf{Grenzen:} Die Interviews mit Betroffenen, Angehörigen und Logopäd:innen waren für Phase 1 geplant, die mit der Abgabe dieser Analyse zur INDIS-Session 3 am 08.12.2026 endet. Stand 07.12.2026 ist in Notion keines dokumentiert. Alle Bedürfnisse und Annahmen bleiben deshalb offen, bis sie geprüft sind (Abschnitt 11).
+\end{itemize}
+
+\section{Medizinische Grundlagen und Abgrenzung}
+
+Unter dem Oberbegriff „Sprachbeeinträchtigung“ stecken Störungsbilder, die technisch sehr unterschiedliche Lösungen brauchen. Unison Voice gibt wieder, was gesagt wurde, nicht was gemeint war. Das passt zu Störungen des Sprechens, nicht zu Störungen der Sprache.
+
+\begin{uvtable}{colspec={X[0.8,l]X[1.5,l]X[1.5,l]X[1.3,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+Merkmal & Dysarthrie (Zielgruppe) & Sprechapraxie (Zielgruppe) & Aphasie (nicht Zielgruppe) \\
+Was ist gestört? & Die Ausführung der Sprechbewegungen: Atmung, Stimme, Artikulation, Sprechtempo. Laut dbl eine „erworbene neurogene Störung der Motorik des Sprechens“ [12]. & Die Planung und Programmierung der Sprechbewegungen [27]. & Das Sprachsystem: Wortfindung, Satzbau, Verstehen, Lesen und Schreiben [2][11]. \\
+Denken und Inhalt & Meist intakt; die Person weiß genau, was sie sagen will [4][5]. & Die Person weiß, was sie sagen will. Tritt die Sprechapraxie zusammen mit einer Aphasie auf, ist zusätzlich die Sprache betroffen [27]. & Die gemeinte Botschaft steckt oft nicht im Gesagten, z.\,B. bei falschen Wörtern. \\
+Typisches Bild & Undeutliche, oft leise oder verwaschene Aussprache; individuell, aber oft gleichbleibend [16]. & Lautentstellungen, Suchbewegungen, Sprechanstrengung, silbisches Sprechen. Die Fehler wechseln, auch bei derselben Äußerung [27][28]. & Falsche, fehlende oder vertauschte Wörter. \\
+Typische Ursachen & Parkinson, Schlaganfall, MS, ALS, Schädel-Hirn-Trauma, Zerebralparese [4][10]. & Meist Schlaganfall [27]. & Vor allem Schlaganfall (ca. 80\,\% der Aphasien) [2][3]. \\
+Eignung für Unison Voice & Hoch: Ein persönliches Modell kann die gleichbleibende Aussprache lernen [16]. & Zu prüfen: Wechselnde Fehler erschweren das Lernen der Aussprache. Gespeicherte Phrasen, Tippen und Symbole werden wichtiger (Hypothese H12). & Gering: Eine Aussprache-Übersetzung löst das Kernproblem nicht. \\
+\end{uvtable}
+{\uvsmallfont Tabelle 1: Dysarthrie, Sprechapraxie und Aphasie im Vergleich (eigene Darstellung nach den genannten Quellen)\par}
+
+\textbf{Stottern} ist eine Störung des Redeflusses und vorerst nicht Teil der Zielgruppe (Entscheidung vom 25.11.2026).
+
+\begin{uvhint}
+\textbf{Abgrenzung nach der Zweckbestimmung v1.0.1 (Abschnitt 3)}\par
+\textbf{In der Zielgruppe:} Erwachsene ab 18 Jahren mit Dysarthrie (z.\,B. nach Schlaganfall oder Schädel-Hirn-Trauma, bei Parkinson, Multipler Sklerose, ALS oder Zerebralparese) oder mit Sprechapraxie, die Lautsprache nutzen, im deutschsprachigen Alltag.\par
+\textbf{Nicht in der Zielgruppe:} Aphasie als Hauptstörung, Stottern (vorerst), Kinder und Jugendliche unter 18 (spätere Erweiterung mit neuer Fassung der Zweckbestimmung), andere Sprachen als Deutsch.\par
+\textbf{Grenzen:} Bei Sprechapraxie mit begleitender Aphasie hilft die App nur beim Sprechen, nicht bei Wortfindung oder Sprachverständnis. Die Erkennung braucht verwertbare Lautäußerungen; bei sehr schwerer Dysarthrie bleiben Tippen, Symbole und gespeicherte Phrasen. Für wen die App (noch) nicht funktioniert, sagen wir offen.
+\end{uvhint}
+
+\section{Größe der Zielgruppe in Deutschland}
+
+Es gibt kein zentrales Register für Sprechstörungen; auch die Schwerbehindertenstatistik weist sie nicht gesondert aus. Deshalb wird über die Grunderkrankungen geschätzt.
+
+\begin{uvtable}{colspec={X[1,l]X[1.7,l]X[1,l]X[1,l]X[0.9,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+Grunderkrankung & Betroffene in Deutschland & Anteil mit Dysarthrie & Grobe Schätzung Dysarthrie & Verlauf \\
+Parkinson & ca. 400.000; Prognose bis 2040: +50\,\% [6] & 75–90\,\% [4] & ca. 300.000 & fortschreitend \\
+Schlaganfall & ca. 270.000 pro Jahr (davon ca. 200.000 erstmals); ca. 1,8 Mio. leben mit Folgen [1] & 15–30\,\% [4]; ca. 20\,\% laut S3-Leitlinie [5] & ca. 270.000 (15\,\% der Menschen mit Folgen) & meist stabil, Besserung möglich \\
+Multiple Sklerose & über 280.000 [7] & 40–50\,\% [4] & ca. 110.000 & schubförmig oder fortschreitend \\
+ALS & 8.000–9.000; ca. 2.500 Neudiagnosen pro Jahr [8] & bis 100\,\% im Verlauf [4][9] & ca. 8.000 & schnell fortschreitend \\
+Zerebralparese & ca. 2 von 1.000 Geburten [10] & häufig, v.\,a. dyskinetische Form [10] & nicht beziffert & angeboren, stabil \\
+Sprechapraxie & meist nach Schlaganfall [27] & entfällt & nicht beziffert & meist stabil, Besserung möglich \\
+Zum Vergleich: Aphasie (nicht Zielgruppe) & über 100.000; ca. 25.000 Neuerkrankungen pro Jahr [2][3] & entfällt & entfällt & nach Schlaganfall \\
+\end{uvtable}
+{\uvsmallfont Tabelle 2: Potenzielle Zielgruppe nach Grunderkrankung (eigene Berechnung; Anteile aus [4], Schätzungen gerundet)\par}
+
+\textbf{Einordnung:} Addiert ergibt sich rechnerisch eine Größenordnung von rund 0,5 bis 0,7 Millionen Menschen mit Dysarthrie. Das ist bewusst grob: Die Quellen stammen aus verschiedenen Jahren, Mehrfacherkrankungen sind möglich, und nicht jede Dysarthrie ist so ausgeprägt, dass Fremde die Person nicht verstehen. Für Pitches passt deshalb „mehrere Hunderttausend Menschen in Deutschland“. Der One Pager nennt seit seiner Überarbeitung keine Aphasie-Zahl mehr; diese Zahl beschreibt nicht unsere Zielgruppe und sollte auch nicht wieder auftauchen.
+
+\textbf{Demografie:} Fast 80\,\% aller Schlaganfälle treffen Menschen ab 60 Jahren; zugleich sind jährlich etwa 30.000 Menschen unter 55 betroffen [1]. ALS beginnt meist zwischen 60 und 80 Jahren [8]. Die Zielgruppe ist also überwiegend älter, mit einem relevanten jüngeren Teil im Erwerbsalter.
+
+\section{Zielgruppensegmentierung}
+
+Nach der INDIS-Vorgabe hat jedes Segment ein Bedürfnis, das eine eigene Lösung, einen anderen Kommunikationskanal oder eine andere Nutzerbeziehung erfordert.
+
+\begin{uvtable}{colspec={X[0.7,l]X[2,l]X[1.6,l]X[1.9,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+Ebene & Segment & Rolle gegenüber Unison Voice & Eigenes Bedürfnis \\
+Primär & A1: Erwachsene mit nicht fortschreitender Dysarthrie (v.\,a. nach Schlaganfall oder Schädel-Hirn-Trauma, bei Zerebralparese) & Nutzen die App aktiv zum Sprechen & Rückkehr in Alltag, Beruf und soziale Rollen; Profil bleibt relativ stabil \\
+Primär & A2: Erwachsene mit fortschreitender Dysarthrie (Parkinson, MS, ALS) & Nutzen die App aktiv; der Bedarf wächst mit der Zeit & Sprachprofil muss mitwachsen; bei ALS der Wunsch, die eigene Stimme zu erhalten (Z-12, nach dem MVP) \\
+Primär & A3: Erwachsene mit Sprechapraxie, meist nach Schlaganfall, oft mit leichter Aphasie & Nutzen die App aktiv zum Sprechen & Hilfe trotz wechselnder Fehler; Prüfen mit wenig Lesen; starke Ausweichwege \\
+Sekundär & B1: Fremde Gesprächspartner:innen (Verkauf, Praxis, Behörde, ÖPNV) & Hören oder lesen die Ausgabe, ohne die App zu besitzen & Schnell und ohne Peinlichkeit verstehen; keine Installation, keine Datenerhebung über sie \\
+Sekundär & B2: Angehörige, Bezugspersonen und rechtliche Betreuer:innen & Unterstützen Einrichtung und Training, nur mit Zustimmung der nutzenden Person & Entlastung von der Dolmetscherrolle; Sicherheit im Umgang \\
+Tertiär & C: Fachkräfte (Logopädie, Neurologie, Reha, Pflege, Inklusionsfachkräfte, z.\,B. Caritas) & Empfehlen, begleiten das Einrichten des Profils, liefern Expertise & Alltagshilfe neben der Therapie, kein Therapiewerkzeug; Datenschutz \\
+Stakeholder & D: Selbsthilfe und Verbände, Kostenträger (GKV), Förderer, INDIS-Jury & Multiplikatoren, Finanzierung, Bewertung & Nachweisbarer Nutzen, Seriosität, Rechtssicherheit \\
+\end{uvtable}
+{\uvsmallfont Tabelle 3: Zielgruppensegmente (eigene Darstellung; B bis D entsprechen den Gruppen im One Pager)\par}
+
+\subsection{Standardperson und Ränder}
+
+\textbf{Unsere Standardperson} (INDIS-Übung vom 25.11.2026): ca. 60 Jahre, nach Schlaganfall leichte Dysarthrie, kognitiv fit, Hochdeutsch, stabiler Zustand; bedient ein aktuelles Smartphone sicher mit beiden Händen, liest gut, hat stabiles Internet und spricht in ruhiger Umgebung mit einem geduldigen, gut hörenden Gegenüber. Diese Annahme steckt im Konzept: Die Prüfung vor der Ausgabe setzt schnelles Lesen und sichere Touch-Bedienung voraus, ein einmal eingerichtetes Profil passt nur zu stabilem Zustand, und ob das Gegenüber knapp 3 Sekunden wartet, ist ungeprüft. Auch unser junges, technikaffines Team prägt, was wir „einfach“ finden.
+
+\begin{uvtable}{colspec={X[1.4,l]X[2.6,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+Wer erlebt die Lösung anders? & Folge für Unison Voice \\
+Fortschreitende oder schwankende Erkrankung (ALS, MS, Parkinson mit On-Off-Phasen, Fatigue) & Profil muss mitwachsen; sehr kurze Aufnahmesitzungen; nahtloser Wechsel zu Tippen, Symbolen, Phrasen (Z-08, Z-11, Z-14) \\
+Eingeschränkte Handmotorik (Halbseitenlähmung, Tremor, Spastik) & Große Elemente, einhändig bedienbar, Halterung; die Prüfung in Modus 2 kostet hier viel Kraft (Z-07) \\
+Seh- oder Leseeinschränkung, Sprechapraxie mit leichter Aphasie & Prüfen muss mit wenig Lesen gehen: große Schrift, Symbole; Vorlesen als zu prüfende Idee (Z-07, Z-23) \\
+Ältere Menschen mit wenig Smartphone-Erfahrung; Menschen unter rechtlicher Betreuung & Einrichtung mit Angehörigen oder Logopäd:innen, Einwilligung in einfacher Sprache; die Person entscheidet trotzdem selbst, was gesagt wird (Z-09, Z-10) \\
+Dialekt oder Deutsch als Zweitsprache & Standardmodelle und Datensätze decken das kaum ab; Personalisierung wird noch wichtiger (Z-02) \\
+Wenig Geld, Pflegeeinrichtung, datenschutzsensibel & Offline-Modus auf älteren Geräten; schwächere Erkennung offen erklären; Kostenfrage klären (Z-26) \\
+Menschen, die Stigma fürchten & Modus 3 (nur Anzeige) als diskrete Option (Z-06) \\
+Gesprächspartner:innen unter Zeitdruck oder mit Hörminderung & Wartezeit und Lautstärke entscheiden mit; Text hilft Schwerhörigen (Z-04, Z-05, Z-13) \\
+Angehörige, die heute vermitteln & Verlieren eventuell eine Rolle; einbeziehen, nur mit Zustimmung der Person (Z-10) \\
+Sehr schwere Dysarthrie (kaum verwertbare Laute) & Erkennung scheitert; offen sagen, für wen die App (noch) nicht funktioniert (Z-14) \\
+\end{uvtable}
+{\uvsmallfont Tabelle 4: Abweichungen von der Standardperson (nach der INDIS-Übung vom 25.11.2026)\par}
+
+\textbf{Ränder nach dem INDIS-Prinzip:}
+\begin{itemize}
+\item \textbf{Extreme Power-User:} Menschen mit ALS im frühen Stadium. Sie wissen, dass ihre Sprechfähigkeit abnimmt, sind hoch motiviert und investieren viel Zeit ins Training. Ihr Feedback zeigt, wo das Training den meisten Aufwand verursacht.
+\item \textbf{Extreme Non-User:} Ältere Menschen ab 75 mit wenig digitaler Erfahrung. Laut Bitkom nutzen nur 45\,\% der über 75-Jährigen ein Smartphone, 57\,\% fühlen sich oft von digitaler Technik überfordert und 14\,\% nutzen gar keine neuen Technologien [13]. Dazu kommen Betroffene, die aus Scham nicht auffallen wollen. Ihre Gründe definieren die Mindestanforderungen an Einfachheit.
+\item \textbf{Mainstream:} Menschen mit leichter bis mittlerer Dysarthrie nach Schlaganfall oder mit Parkinson, die ein Smartphone besitzen und kurze Alltagssituationen meistern wollen: Einkauf, Anmeldung in der Praxis, Behördengang.
+\item \textbf{Curb-Cut-Effekt:} Die Textausgabe kann auch schwerhörigen Zuhörenden und Gesprächen in lauter Umgebung helfen. Weitere Gruppen, etwa Menschen nach Kieferoperationen, sind nicht Teil der Zweckbestimmung und werden nach außen nicht genannt.
+\end{itemize}
+
+\section{Merkmale, Herausforderungen und Bedürfnisse}
+
+\subsection{Lebenswelt der Primärzielgruppe}
+
+\textbf{Kommunikation mit Fremden ist der Schmerzpunkt.} Dysarthrie erschwert es besonders, mit Fremden in Kontakt zu treten und am sozialen Leben teilzunehmen [4]. Gespräche werden anstrengend, Telefonate schwierig, Missverständnisse häufiger; manche Betroffene meiden spontane Gespräche aus Unsicherheit [5]. Telefonie ist nicht Teil der Zweckbestimmung; der Fokus liegt auf Gesprächen von Angesicht zu Angesicht.
+
+\textbf{Das Stigma wiegt schwerer als die Störung selbst.} Eine qualitative Studie mit 24 Menschen mit Dysarthrie nach Schlaganfall zeigt Auswirkungen auf Identität, Beziehungen und emotionales Wohlbefinden; die psychosozialen Folgen waren größer, als die gemessene Schwere erwarten ließ [15]. Zuhörende bewerten Sprecher:innen mit Dysarthrie oft als weniger kompetent, obwohl das Denken meist intakt ist [14][5].
+
+\textbf{Zuhörende sind Teil der Lösung.} Schon kurze Informationen („Dysarthrie beeinträchtigt nicht die Intelligenz“) verbessern die Einstellung von Zuhörenden deutlich, auch wenn sie das Verstehen allein nicht verbessern [14]. Technik (Verständlichkeit) und Kommunikation (Haltung der Zuhörenden) gehören zusammen. Der Workshop vom 25.11.2026 kam zum selben Schluss: Unison Voice muss auch die Gesprächspartner:innen ansprechen, z.\,B. mit einem Hinweistext (Z-13).
+
+\textbf{Sprechapraxie verlangt Geduld vom Werkzeug.} Menschen mit Sprechapraxie setzen oft mehrmals an, suchen nach der Bewegung und sprechen angestrengt; derselbe Satz kann jedes Mal anders klingen [27][28]. Eine Erkennung, die nur auf gleichbleibende Muster setzt, stößt hier an Grenzen. Ob die Personalisierung trotzdem hilft, ist offen (H12).
+
+\textbf{Versorgungslücke in der Logopädie.} 2025 gab es über 1,9 Mio. Verordnungen für Stimm-, Sprech-, Sprach- und Schlucktherapie (+3,4\,\%); viele Patient:innen warten Monate auf einen Therapieplatz [23]. Eine Kommunikationshilfe ersetzt keine Therapie, kann aber den Alltag zwischen den Terminen erleichtern.
+
+\textbf{Körperliche Rahmenbedingungen.} Viele Betroffene haben neben der Sprechstörung weitere Einschränkungen: Lähmungen nach Schlaganfall, Tremor bei Parkinson, schnelle Ermüdung bei MS und ALS, eingeschränkte Aufmerksamkeit [11][9]. Lange Trainingssitzungen und kleine Bedienelemente sind deshalb ungeeignet.
+
+\subsection{Bedürfnisse nach Segment}
+
+\begin{uvtable}{colspec={X[0.9,l]X[1.6,l]X[1.5,l]X[1.8,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+Segment & Bedürfnisse (Needs) & Sorgen und Barrieren & Insight \\
+A1 Schlaganfall & Selbstständig einkaufen, Termine wahrnehmen; zurück in Beruf und Ehrenamt & Scham, Ermüdung, Lähmung einer Hand & Will nicht „behindert wirken“: Die App muss unauffällig und schnell sein \\
+A2 Parkinson, MS & Weiter am Gespräch teilnehmen, obwohl die Stimme leiser und monotoner wird & Tremor, Tagesschwankungen, Verschlechterung über Jahre & Das Profil muss mit der Stimme altern; Training in guten Phasen \\
+A2 ALS & Kommunikation so lange wie möglich mit eigener Stimme & Zeitdruck, schnelle Verschlechterung, später Augensteuerung & Brücke zwischen Lautsprache und Unterstützter Kommunikation; eigene Stimme erst nach dem MVP \\
+A3 Sprechapraxie & Kurze Anliegen selbst sagen, ohne mehrfach anzusetzen & Wechselnde Fehler, Sprechanstrengung, oft leichte Aphasie und Lähmung & Jede Zeile Text und jeder Tipp kostet Kraft; Phrasen und Symbole tragen viel \\
+B1 Fremde & Ohne Aufwand verstehen; nicht unhöflich wirken & Unsicherheit, Zeitdruck (Kasse, Schalter) & Ein kurzer Hinweis zur Situation baut Hemmungen ab [14] \\
+B2 Angehörige & Entlastung, Sicherheit, Selbstständigkeit der betroffenen Person & Selbst stark belastet, oft auch älter [11] & Sind oft die eigentlichen Einrichter:innen der App \\
+C Logopädie & Teilhabe ihrer Patient:innen im Alltag fördern, ohne Therapieziele zu untergraben & Konkurrenz zur Therapie, Datenschutz, Haftung & Wichtigste Multiplikator:innen und Zugang zu Testpersonen \\
+\end{uvtable}
+{\uvsmallfont Tabelle 5: Bedürfnisse und Insights je Segment (Hypothesen auf Basis von [4][5][9][11][13][14][15][27])\par}
+
+\section{Personas mit Empathy Map}
+
+Die Personas sind fiktiv, aber aus den recherchierten Daten abgeleitet. „Lena“ greift die Figur aus unserem One Pager auf. Jede Persona enthält die Felder der Empathy Map (Sagt, Denkt, Tut, Fühlt) sowie Need und Insight nach d.school-Methodik. Die Anforderungen verweisen auf den Katalog in Abschnitt 7. Persona 6 (Erika) ist neu: Sie weicht bewusst stark von der Standardperson ab, wie es die INDIS-Übung vom 25.11.2026 verlangt.
+
+\persona{Persona 1: Lena, 38}{Primär A1 · Dysarthrie nach Schlaganfall · Mainstream-Nutzerin · Bürokauffrau, Teilzeit · Freiburg}{„Meine Gedanken sind klar. Nur meine Worte kommen anders an.“}
+\begin{uvmeta}{}
+Hintergrund & Schlaganfall vor 14 Monaten, rechtsseitige Schwäche, mittelschwere Dysarthrie, keine Aphasie. Zweimal pro Woche Logopädie. Smartphone-affin. \\
+Sagt & „Zwei Brötchen, bitte.“ Und dann wird sie gefragt, ob sie betrunken sei. \\
+Denkt & Ob die Leute glauben, ich sei geistig eingeschränkt? \\
+Tut & Bestellt online, schreibt Nachrichten statt anzurufen, lässt ihren Partner beim Arzt sprechen. \\
+Fühlt & Frust, Scham, Wut über den Verlust an Selbstständigkeit. \\
+Need & Im Alltag und im Beruf wieder selbst sprechen und schnell verstanden werden. \\
+Insight & Lena will kein Hilfsmittel, das „Behinderung“ ausstrahlt. Die App muss sich wie eine normale, moderne App anfühlen und in wenigen Sekunden antworten. \\
+Anforderungen & Verzögerung unter 3~s (Z-04), Einhandbedienung und unauffälliges Design (Z-07), Textausgabe für Zuhörende (Z-05), Modus 3 für diskrete Situationen (Z-06). \\
+\end{uvmeta}
+
+\persona{Persona 2: Werner, 71, und Monika, 69}{Primär A2 und Sekundär B2 · Parkinson seit 8 Jahren · Rentner (Ingenieur) · lebt mit seiner Frau}{„Monika übersetzt inzwischen alles für mich. Das wollte ich nie.“}
+\begin{uvmeta}{}
+Hintergrund & Leise, monotone, verwaschene Sprache (hypokinetische Dysarthrie), Tremor, Tagesschwankungen. Nutzt ein Smartphone, aber nur für Anrufe und WhatsApp. \\
+Sagt & „Lass mich das selbst sagen.“ \\
+Denkt & Ich ziehe mich lieber zurück, bevor ich jemanden dreimal wiederholen lasse. \\
+Tut & Geht seltener zum Stammtisch, nickt in Gruppen statt zu sprechen. \\
+Fühlt & Rückzug, Verlust seiner Rolle als „der, der alles erklärt“. Monika fühlt sich erschöpft und zugleich verantwortlich. \\
+Need & Werner: am Gespräch teilnehmen. Monika: Entlastung von der Dolmetscherrolle. \\
+Insight & Die Einrichtung übernimmt Monika. Wenn sie die App nicht versteht, nutzt Werner sie nie. Was gesagt wird, entscheidet trotzdem Werner. \\
+Anforderungen & Große Bedienelemente (Z-07), Training in kurzen Einheiten (Z-08), Einrichtung gemeinsam mit Monika, nur mit Werners Zustimmung (Z-10), Nachtraining bei Verschlechterung (Z-11). \\
+\end{uvmeta}
+
+\persona{Persona 3: Sabine, 56}{Primär A2 · ALS mit bulbärem Beginn, Diagnose vor 4 Monaten · Lehrerin · Extreme Power-Userin}{„Ich weiß, dass meine Stimme verschwindet. Ich will sie so lange wie möglich behalten.“}
+\begin{uvmeta}{}
+Hintergrund & Sprache wird zunehmend verwaschen und nasal [9]. Hohe Motivation, recherchiert selbst nach Hilfsmitteln, kennt Voice Banking. \\
+Sagt & „Wie viele Sätze muss ich aufnehmen? Ich mache alles.“ \\
+Denkt & Mir läuft die Zeit davon. \\
+Tut & Nimmt ihre Stimme auf, testet englischsprachige Apps, organisiert Unterstützte Kommunikation über die Krankenkasse. \\
+Fühlt & Angst, Entschlossenheit, Trauer. \\
+Need & Natürliche Kommunikation mit eigener Stimme, bis ein Sprachcomputer nötig wird. \\
+Insight & Für Sabine ist die eigene (synthetische) Stimme ein Kernwert, keine Spielerei. Sie kommt erst nach dem MVP und gehört nicht zum INDIS-Umfang (Z-12); im Prototyp spricht eine deutsche Standardstimme. Das müssen wir ihr ehrlich sagen. Der Schutz ihrer Stimmdaten ist ihr extrem wichtig. \\
+Anforderungen & Effizientes Training (Z-08), Nachtraining (Z-11), Einwilligung und Löschbarkeit (Z-09), eigene Stimme später (Z-12). Datenexport und Übergang zu UK-Geräten sind Ideen, noch nicht bewertet. \\
+\end{uvmeta}
+
+\persona{Persona 4: Jonas, 24}{Sekundär B1 · Verkäufer in einer Bäckerei · kein App-Nutzer, sondern Zuhörender}{„Ich will niemanden blöd anschauen, aber ich verstehe einfach nicht, was gemeint ist.“}
+\begin{uvmeta}{}
+Sagt & „Entschuldigung, wie bitte?“ (zum dritten Mal) \\
+Denkt & Hoffentlich merkt sie nicht, wie unsicher ich bin. Hinter ihr wird die Schlange länger. \\
+Tut & Rät, nickt, schaut hilfesuchend zur Begleitperson. \\
+Fühlt & Unsicherheit, Verlegenheit, Zeitdruck. \\
+Need & Schnell und eindeutig verstehen, ohne etwas installieren zu müssen. \\
+Insight & Jonas ist nicht unwillig, sondern unsicher. Ein kurzer, freundlicher Hinweis auf dem Display, z.\,B. „Ich spreche undeutlich, verstehe aber alles“, löst die Situation [14]. \\
+Anforderungen & Große, gut lesbare Textanzeige und klare Sprachausgabe (Z-05), kurze Wartezeit (Z-04), optionaler Erklärhinweis (Z-13), erkennbar synthetische Stimme (Z-22). \\
+\end{uvmeta}
+
+\persona{Persona 5: Katrin, 45}{Tertiär C · Logopädin mit eigener Praxis · Multiplikatorin}{„Wir haben Wartelisten von Monaten. Alles, was den Alltag meiner Patient:innen erleichtert, ist willkommen, solange es die Therapie nicht untergräbt.“}
+\begin{uvmeta}{}
+Sagt & „Wo liegen die Daten? Und wer haftet, wenn etwas falsch übersetzt wird?“ \\
+Denkt & Lernen meine Patient:innen dann noch, deutlicher zu sprechen? \\
+Tut & Empfiehlt Apps nur, wenn sie seriös und datenschutzkonform sind. \\
+Fühlt & Interesse, aber auch Skepsis gegenüber KI. \\
+Need & Ein Werkzeug, das Teilhabe im Alltag fördert und der Therapie nicht im Weg steht. \\
+Insight & Logopäd:innen sind Türöffner zu Testpersonen. Binden wir sie früh ein, gewinnen wir Vertrauen und Validierung zugleich. Unison Voice ist kein Therapiewerkzeug: Übungsfeedback und Fortschrittsdaten sind gestrichen (Zweckbestimmung, Abschnitt 6). \\
+Anforderungen & Transparenz über die Datenverarbeitung (Z-09), keine therapeutischen Versprechen nach außen (Zweckbestimmung, Abschnitt 8), Begleitung beim Einrichten des Profils (Z-10). \\
+\end{uvmeta}
+
+\persona{Persona 6: Erika, 67 (neu)}{Primär A3 · Sprechapraxie mit leichter Aphasie nach Schlaganfall · Rentnerin, früher Buchhalterin · lebt allein, die Tochter wohnt in der Nähe}{„Im Kopf ist der Satz fertig. Der Mund macht nicht mit.“}
+\begin{uvmeta}{}
+Hintergrund & Schlaganfall vor zwei Jahren, rechter Arm gelähmt, bedient das Smartphone mit links. Langes Lesen strengt sie an. Wenig Smartphone-Erfahrung; die Tochter richtet Geräte ein. \\
+Sagt & Setzt mehrmals an, bricht ab und sagt dann: „Ach, egal.“ \\
+Denkt & Bevor ich mich dreimal verhasple, zeige ich lieber auf etwas. \\
+Tut & Zeigt auf Waren, schreibt Zettel vorher, lässt die Tochter in der Praxis sprechen. \\
+Fühlt & Erschöpfung, Ärger über sich selbst, Rückzug. \\
+Need & Kurze Anliegen selbst sagen, beim Bäcker und an der Anmeldung in der Praxis. \\
+Insight & Jede zusätzliche Zeile Text und jeder Tipp kostet Kraft. Verlangt die Prüfung in Modus 2 langes Lesen, legt sie die App weg. Weil ihre Fehler wechseln, lernt die Erkennung schwerer; gespeicherte Phrasen und Symbole tragen viel. Unison Voice hilft ihr beim Sprechen, nicht bei der Wortfindung. \\
+Anforderungen & Einhändige Bedienung mit großen Flächen (Z-07), Phrasen und Symbole (Z-14), Prüfansicht mit wenig Lesen (Z-07, Z-23), lange Pausen und Tippen zum Senden (Z-27), Einrichtung mit der Tochter, nur mit Erikas Zustimmung (Z-10). \\
+\end{uvmeta}
+
+\section{Abgeleitete Anforderungen (Muss, Soll, Kann)}
+
+Die Anforderungen sind aus Segmenten, Personas und der Zweckbestimmung (ZB) abgeleitet. Prioritäten: \textbf{Muss} gehört in den INDIS-Prototyp, \textbf{Soll} folgt, wenn Zeit bleibt, \textbf{Kann} ist eine Idee. \textbf{Später} heißt nach dem MVP und nicht im INDIS-Umfang. \textbf{Gestrichen} heißt, die Anforderung widerspricht der Zweckbestimmung. Die IDs bleiben stabil, damit Verweise aus anderen Dokumenten gültig bleiben. Die technische Machbarkeit prüfen Jonathan und Ayush, die rechtliche Bewertung die geplante Rechtsberatung.
+
+\begin{uvtable}{colspec={Q[9mm,l]X[2.5,l]X[2.2,l]Q[15mm,l]X[0.95,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+ID & Anforderung & Begründung und Bezug & Prio & Änderung \\
+Z-01 & Deutsch als Sprache der Erkennung, Bedienung und Ausgabe & Bestehende Lösungen sind englischsprachig [18][19][20]; ZB 2 und 4 & Muss & präzisiert \\
+Z-02 & Persönliches Sprachprofil aus eigenen Aufnahmen & Personalisierte Modelle erkennen deutlich besser [16]; ohne Anpassung über 100\,\% Wortfehler [26]; ZB 2 und 5 & Muss & unverändert \\
+Z-03 & Spontane Sätze statt nur vortrainierter Phrasen; offline mit geringerer Erkennungsleistung & Kernlücke bei Voiceitt [20]; A1 bis A3; ZB 4 & Muss & präzisiert \\
+Z-04 & Die verständliche Fassung liegt in unter 3~s nach dem erkannten Satzende vor. Sprechpause und Prüfzeit werden getrennt gemessen; Satzteile werden schon während des Sprechens verarbeitet. Zielwert, gemessen am Prototyp auf echten Geräten & Alltagstaugliche Gespräche; Lena, Jonas; Entscheidungen vom 19.11. und 25.11.2026; ZB 7 & Muss (Zielwert) & geändert, vorher unter 1,5~s \\
+Z-05 & Ausgabe als gut lesbarer Text und als klare synthetische Sprache & Zuhörende in lauter Umgebung, Schwerhörige; B1; ZB 4 und 5 & Muss & unverändert \\
+Z-06 & Drei wählbare Ausgabemodi: 1. Direkt (Ausgabe nach dem Satzende ohne Prüfung), 2. Mit Prüfung (voreingestellt), 3. Nur Anzeige (nach der Prüfung, ohne Ton). Wechsel jederzeit & Selbstbestimmung; niemand bekommt Worte in den Mund gelegt; Entscheidung vom 19.11.2026; ZB 2 und 4 & Muss & geändert, vorher eine abschaltbare Bestätigung \\
+Z-07 & Sehr einfache, barrierearme Bedienung: wenige Bedienhandlungen, große Touch-Flächen, einhändig, einfache Sprache, hoher Kontrast; Vorschauzeit und Größe der Tippflächen einstellbar & Tremor, Lähmung, Ermüdung, Ältere [11][13]; Entscheidung vom 19.11.2026; ZB 5 & Muss & erweitert \\
+Z-08 & Kurze Aufnahmeeinheiten mit Pausen und Anzeige, wie viel der Aufnahme geschafft ist. Keine Bewertung des Sprechens & Ermüdung bei MS und ALS [9][11]; ZB 2 und 5 & Muss & präzisiert \\
+Z-09 & Ausdrückliche Einwilligungen in einfacher Sprache, getrennt für Online-Verarbeitung und für das Speichern von Aufnahmen und Korrekturen; transparente Verarbeitung; Profil jederzeit einsehbar und löschbar & Stimm- und Gesundheitsdaten nach Art.~9 DSGVO [25]; DSGVO-Notiz von Ayush; ZB 4, 5 und 7 & Muss & präzisiert \\
+Z-10 & Einrichtung und Training gemeinsam mit Angehörigen oder Logopäd:innen, nur mit Zustimmung der nutzenden Person & Monika, Erika; ältere Nutzende [13]; ZB 3 & Soll & präzisiert \\
+Z-11 & Profil nachtrainieren bei fortschreitender Erkrankung & Parkinson, MS, ALS (A2) & Soll & unverändert \\
+Z-12 & Ausgabe in der eigenen synthetischen Stimme, mit gesonderter Einwilligung & Identität und Würde; Sabine; ZB 6 und 10 & Später & verschoben, vorher Soll \\
+Z-13 & Optionaler Erklärhinweis für Zuhörende auf dem Display, von der Person gesteuert & Information verbessert die Haltung der Zuhörenden [14]; Jonas; Workshop vom 25.11.2026; ZB 7 & Soll & präzisiert \\
+Z-14 & Ausweichwege: gespeicherte Phrasen und Favoriten, Tippen, Symbole & Ermüdung, Zeitdruck, Tage ohne Erkennung, Sprechapraxie; ZB 5 und 7 & Muss & hochgestuft, vorher Soll (nur Phrasen) \\
+Z-15 & Robust bei Umgebungslärm & Alltagssituationen (Café, ÖPNV); ZB 7 & Soll & unverändert \\
+Z-16 & Telefonie-Integration & ZB 6: Telefonie ist nicht vorgesehen & Gestrichen & gestrichen \\
+Z-17 & Zubehör: Ansteckmikrofon, Smartwatch als Bedienhilfe; jede Erweiterung vorher gegen ZB 4 prüfen & Unauffälligkeit (Lena); KIT plant eine Begleit-App für die Apple Watch [26] & Kann & präzisiert \\
+Z-18 & Freigabe anonymisierter Fortschrittsdaten an Logopäd:innen & ZB 6: keine Informationen für medizinische Entscheidungen; Entscheidung vom 25.11.2026 & Gestrichen & gestrichen \\
+Z-19 & Version für Kinder und Jugendliche & ZB 3: spätere Erweiterung mit neuer Fassung der ZB; Recherche vom 18.11.2026 & Später & verschoben, vorher Kann \\
+Z-20 & Stopp-Taste: bricht die laufende Ausgabe in Modus 1 sofort ab & ZB 2, 5 und 7; Entscheidung vom 19.11.2026 & Muss & neu \\
+Z-21 & Bei der Wahl des Modus erklärt die App den Unterschied, auch dass in Modus 1 ein falscher Satz ausgegeben werden kann & ZB 7 & Muss & neu \\
+Z-22 & Die synthetische Stimme ist als synthetisch erkennbar & ZB 5, 7 und 9 (KI-Verordnung Art.~50; Umsetzung zu prüfen) & Muss & neu \\
+Z-23 & Prüfansicht (Modus 2 und 3): Rohtext, Vorschlag, bis zu drei Alternativen und Anzeige, wie sicher die Erkennung ist; die Person nimmt an, bearbeitet, verwirft oder tippt & Größtes Risiko ist ein flüssiger, falscher Satz; ZB 5 und 7; Architektur v2.1, Abschnitt 9 & Muss & neu \\
+Z-24 & Die verständliche Fassung entsteht nur durch Abgleich mit Phrasen und Wortschatz und Korrektur von Wortgrenzen und Grammatik; keine neuen Inhalte, keine Änderung der Bedeutung & ZB 2, 5 und 7; Annahme H10 & Muss & neu \\
+Z-25 & Aufnahmen und Korrekturen werden nur mit Zustimmung gespeichert und zum Lernen genutzt; Gespräche werden nicht heimlich zum Nachtrainieren verwendet & ZB 5 & Muss & neu \\
+Z-26 & Online-Modus (Server, nur mit Einwilligung; Audio im Arbeitsspeicher, nicht gespeichert) und Offline-Modus (nur auf dem Gerät; die geringere Erkennung wird offen erklärt) & Genauigkeit und Datenschutz wählbar; ZB 4; Annahme H11 & Muss (offline im MVP reduziert) & neu \\
+Z-27 & Satzende-Erkennung mit individuell einstellbarer Pausenlänge; alternativ Tippen zum Senden & Lange Sprechpausen bei Dysarthrie und Sprechapraxie; ZB 5; Architektur v2.1, Abschnitt 5 & Muss & neu \\
+Z-28 & App für Smartphones mit iOS und Android & ZB 4; Annahme H9 & Muss & neu \\
+\end{uvtable}
+{\uvsmallfont Tabelle 6: Anforderungskatalog mit Priorisierung. ZB = Zweckbestimmung v1.0.1, Zahl = Abschnitt; Änderung = gegenüber Version 1.0\par}
+
+\textbf{Zusammenfassung der Änderungen:} 19 Muss-, 4 Soll- und 1 Kann-Anforderung; Z-12 und Z-19 kommen später, Z-16 und Z-18 sind gestrichen. Die neuen Anforderungen Z-20 bis Z-28 machen Aussagen der Zweckbestimmung prüfbar, die in Version 1.0 fehlten.
+
+\section{Abgleich mit der Zweckbestimmung}
+
+Die Tabelle zeigt für jede Aussage der Zweckbestimmung v1.0.1, wo diese Analyse sie umsetzt. Ergebnis: Jede Aussage der Abschnitte 2 bis 7 ist durch mindestens eine Anforderung oder Abgrenzung abgedeckt, und keine Anforderung mit Priorität Muss, Soll oder Kann widerspricht der Zweckbestimmung.
+
+\begin{uvtable}{colspec={Q[12mm,l]X[2.4,l]X[2,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+ZB & Aussage der Zweckbestimmung & Umsetzung in dieser Analyse \\
+2 & Smartphone-Software für Erwachsene mit motorischen Sprechstörungen, Alltagsgespräche auf Deutsch, persönliches Sprachprofil & Abschnitte 2 bis 4; Z-01, Z-02, Z-28 \\
+2, 4 & Drei Ausgabemodi; Modus 2 voreingestellt; Stopp-Taste in Modus 1; Wechsel jederzeit & Z-06, Z-20, Z-21 \\
+2, 6 & Keine Diagnose, keine Therapie, keine Bewertung von Sprechfähigkeit oder Gesundheitszustand & Z-08 ohne Bewertung des Sprechens; Z-18 gestrichen; Persona Katrin ohne Übungsfeedback \\
+3 & Primär Nutzende; Gesprächspartner:innen ohne Datenerhebung; Angehörige nur mit Zustimmung; Logopäd:innen begleiten, keine klinische Nutzung & Segmente A1 bis A3, B1, B2, C; Z-10 \\
+3 & Nicht Teil: Aphasie, Stottern, unter 18 & Abschnitt 2; Z-19 später \\
+4 & Online-Modus nur mit Einwilligung, Audio im Arbeitsspeicher; Offline-Modus mit geringerer Erkennungsleistung; nur Deutsch & Z-01, Z-03, Z-09, Z-26 \\
+5 & Schritte 1 bis 7: Profil einrichten, erfassen, erkennen, Fassung vorschlagen, prüfen, ausgeben, nur mit Freigabe lernen; sehr einfache Bedienung & 1: Z-02, Z-08, Z-09. 2: Z-27. 3: Z-23. 4: Z-24. 5: Z-14, Z-23. 6: Z-05, Z-22. 7: Z-25. Bedienung: Z-07 \\
+6 & Ausgeschlossen: Notfälle, rechtlich bedeutsame Erklärungen, Identifizierung, Emotionserkennung & Keine Anforderung berührt diese Punkte \\
+6 & Voice Cloning frühestens nach dem MVP; Telefonie und andere Sprachen nicht vorgesehen & Z-12 später; Z-16 gestrichen; Z-01 \\
+7 & Unsicherheit zeigen; keine Inhalte ergänzen; Ausweichwege; Verzögerung unter 3~s als Ziel; Stimme erkennbar, optionaler Hinweis; Profile löschbar & Z-23, Z-24, Z-14, Z-04, Z-22, Z-13, Z-09 \\
+8 & Aussagen nach außen & Abschnitt 3 (Formulierung für Pitches), Abschnitt 9 (Positionierung ohne „Echtzeit“) \\
+\end{uvtable}
+{\uvsmallfont Tabelle 7: Abgleich der Anforderungen mit der Zweckbestimmung v1.0.1\par}
+
+\section{Vergleich mit bestehenden Lösungen}
+
+\begin{uvtable}{colspec={X[1.2,l]X[2,l]X[2,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+Lösung & Was sie kann & Grenze für unsere Zielgruppe \\
+Google Project Relate (seit 2021, Beta) & Transkribiert atypische Sprache, spricht sie mit synthetischer Stimme nach, Sprachassistent-Befehle [19] & Test nur für Englischsprachige in USA, Kanada, Australien und Neuseeland [19] \\
+Google Project Euphonia (Forschung) & Über 1,5 Mio. Äußerungen von ca. 3.000 Sprecher:innen; Erweiterung um Spanisch, Französisch, Japanisch, Hindi (2025) [18] & Daten nicht öffentlich; Deutsch nicht enthalten [18] \\
+Voiceitt & Personalisiert, für Menschen mit Zerebralparese, Parkinson, ALS [20] & Erkennt nur zuvor trainierte Phrasen; keine spontane Sprache; Oberfläche nicht auf Deutsch [20] \\
+Apple Bedienungshilfen (iOS 18: Atypische Sprache, Personal Voice, Live Speech) & Bessere Siri-Erkennung atypischer Sprache; eigene synthetische Stimme nach ca. 15 Min. Aufnahme; Text-zu-Sprache im Gespräch [21] & Erkennung dient der Gerätesteuerung; im Gespräch muss getippt werden; nur Apple-Geräte \\
+KIT-Forschungs-App (Huber, Kernahan, Waibel 2026) & Android- und iOS-App mit Server (faster-whisper) für einen deutschen Sprecher mit Dysarthrie; Text oder Vorlesen über die Gerätestimme; Korrekturen in der App werden Trainingsdaten [26] & Forschungsprojekt, auf eine Person zugeschnitten; nur Cloud; volles Feintuning mit rund 92 Stunden Daten [26] \\
+neolexon Aphasie (DiGA) & Auf Rezept verordnungsfähige Therapie-App mit Übungen [22] & Therapie, keine Gesprächshilfe; Fokus Aphasie \\
+Speech Accessibility Project (Univ. Illinois) & Datensatz für dysarthrische Sprache; 30\,\% bessere Erkennung durch Training [16][17] & Englisch, US-Teilnehmende; Forschungsdaten, kein Produkt [17] \\
+Klassische Unterstützte Kommunikation (Sprachcomputer, Tafeln) & Bewährt, teils über die GKV-Hilfsmittelversorgung erstattbar [5][9] & Tippen oder Auswählen ist langsam; ersetzt die eigene Lautsprache \\
+\end{uvtable}
+{\uvsmallfont Tabelle 8: Vergleichslösungen (Stand Oktober 2026, KIT ergänzt im November 2026; Funktionsumfang kann sich geändert haben)\par}
+
+\begin{uvcore}
+\textbf{Positionierung von Unison Voice:} Unison Voice verbindet, was es bisher nur getrennt gibt: personalisierte Erkennung der eigenen Lautsprache, spontane Sätze statt fester Phrasen, eine verständliche Fassung für fremde Zuhörende in wenigen Sekunden, volle Kontrolle der Person über die Ausgabe, und das auf Deutsch, mit Offline-Modus und hohem Datenschutz-Anspruch. Das KIT zeigt, dass Personalisierung für eine Person funktioniert; Unison Voice will daraus ein Werkzeug für viele Menschen machen.
+\end{uvcore}
+
+\section{Rahmenbedingungen für die Anforderungen}
+
+\begin{itemize}
+\item \textbf{Datenschutz:} Stimmaufnahmen und Korrekturen von Menschen mit Sprechstörung sind sehr wahrscheinlich Gesundheitsdaten nach Art.~9 DSGVO [25]. Nötig sind ausdrückliche Einwilligungen, eine Datenschutz-Folgenabschätzung vor Tests mit der App und eine Löschfunktion. Wer einwilligungsfähig ist, willigt auch unter rechtlicher Betreuung selbst ein. Die Betreuung wirkt nur mit, wenn das Gericht einen passenden Einwilligungsvorbehalt angeordnet hat (§~1825 BGB) oder wenn die Person nicht einwilligungsfähig ist und der Aufgabenbereich der Betreuung das umfasst (Zweckbestimmung, Abschnitt 9; DSGVO-Notiz von Ayush; in der Rechtsberatung zu prüfen). Für Interviews gilt die Datenregel von Ayush: keine Aufnahmen, Klarnamen oder Gesundheitsangaben in Notion, WhatsApp, Discord oder GitHub; Notizen nur mit Codes (P01, P02, \ldots).
+\item \textbf{Medizinprodukt und KI-Verordnung:} Maßgeblich ist die vorläufige Einordnung in der Zweckbestimmung, Abschnitt 9: wahrscheinlich ein Medizinprodukt der Klasse I und damit voraussichtlich kein Hochrisiko-KI-System, unabhängig davon Kennzeichnung der synthetischen Stimme nach Art.~50. Durch den Digital Omnibus (Verordnung (EU) 2026/1744) gelten Hochrisiko-Pflichten für KI in regulierten Produkten erst ab 2.~August 2028 [24]. Die Rechtsberatung prüft das.
+\item \textbf{Lizenzen:} Piper und espeak-ng stehen unter GPL-3.0 und passen nicht in eine iOS-App aus dem App Store; Piper läuft deshalb nur auf dem Server, für offline ist die Systemstimme des Handys vorgeschlagen (Entscheidung offen). Das Sprachmodell Qwen2.5-3B und der KIT-Datensatz sind nur für Forschung frei (Lizenztabelle vom 18.11.2026).
+\item \textbf{Aufnahmeaufwand:} Laut KIT-Studie bringen schon 1,4 Stunden eigene Sprache den größten Sprung in der Erkennung [26]. Das ist deutlich mehr als die „wenigen Minuten“ aus der ursprünglichen Planung. Wie viel Aufnahme zumutbar ist, klären wir mit Logopäd:innen (H7).
+\item \textbf{Finanzierung aus Sicht der Nutzenden:} Ältere Betroffene haben oft begrenzte Mittel [11]. DiGA-Zulassung [22] oder Hilfsmittelversorgung sind langfristig relevant; für INDIS genügt ein kostenfreier Prototyp.
+\item \textbf{Logopädie-Engpass:} Lange Wartezeiten [23] erhöhen den Bedarf an Alltagshilfen und machen Logopäd:innen zugleich zu knappen Interviewpartner:innen. Termine früh anfragen.
+\end{itemize}
+
+\section{Hypothesen, Annahmen und Validierungsplan}
+
+Die Hypothesen H1 bis H7 stammen aus Version 1.0, H8 bis H11 aus der INDIS-Übung vom 25.11.2026 (dort Annahmen 1, 5, 6 und 7; die Annahmen 2, 3 und 4 sind in H3, H2 und H7 eingeflossen), H12 und H13 sind neu. Keine ist bisher geprüft.
+
+\begin{uvtable}{colspec={Q[8mm,l]X[2.6,l]X[1.9,l]X[0.8,l]Q[12mm,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+Nr. & Hypothese & Prüfmethode & Zielgruppe & Status \\
+H1 & Gespräche mit Fremden sind die belastendste Situation, mehr als mit der Familie. & Interview, Rangfolge von Alltagssituationen & A1 bis A3 & offen \\
+H2 & Nutzende und Gesprächspartner:innen akzeptieren eine Wartezeit von knapp 3~s und eine synthetische Stimme oder Text. & Rollenspiele (Kasse, Praxis), Messung am Prototyp & A, B1 & offen \\
+H3 & Die Prüfung vor der Ausgabe schafft Vertrauen, auch wenn das Gespräch langsamer wird; Modus 2 bleibt im Test eingeschaltet. & Interview, Klickdummy-Test; wie anstrengend ist Modus 2? & A1 bis A3 & offen \\
+H4 & Angehörige übernehmen Einrichtung und Training. & Interview mit Paaren & A2, B2 & offen \\
+H5 & Text ist für Zuhörende wichtiger als Sprache. & Kurze Befragung von Verkaufspersonal & B1 & offen \\
+H6 & Logopäd:innen empfehlen eine App nur bei klarem Datenschutz. & Expert:inneninterview & C & offen \\
+H7 & Aufnahmeeinheiten unter 10 Minuten sind zumutbar; der nötige Gesamtaufwand für ein gutes Profil ist offen (frühere Annahme im Fragebogen: 15 bis 30 Minuten; KIT: großer Sprung erst ab 1,4 Stunden [26]). & Test der Aufnahme, Frage an Logopäd:innen, Vergleich mit dem Basismodell (Wortfehlerrate, Top-3-Treffer) & A2, C & offen \\
+H8 & Unison Voice bewirkt, dass Erwachsene mit Dysarthrie oder Sprechapraxie Gespräche mit Fremden seltener meiden und selbstständiger führen. & Interviews, später Vorher-Nachher-Befragung & A1 bis A3 & offen \\
+H9 & Eine Smartphone-App erfüllt die Bedürfnisse am effizientesten. & Besitz und Bedienbarkeit trotz Motorik; Test auf älteren Geräten & A & offen \\
+H10 & Personalisierte Whisper-Erkennung mit Phrasenbuch ist sicherer als ein frei formulierendes Sprachmodell. & Vergleich mit und ohne Sprachmodell; Kennzahl: flüssige, aber falsche Sätze & A & offen \\
+H11 & Online-Modus (mit Einwilligung) plus Offline-Modus ist richtig, weil Genauigkeit und Datenschutz wählbar bleiben. & Genauigkeit, Verzögerung, Akku auf echten Geräten; Haltung zur Cloud in Interviews & A & offen \\
+H12 & Die Personalisierung hilft auch bei Sprechapraxie trotz wechselnder Fehler. & Vergleich mit dem Basismodell bei Testpersonen mit Sprechapraxie; Frage an Logopäd:innen & A3, C & offen \\
+H13 & Gesprächspartner:innen reagieren auf das Handy irritiert; ein kurzer Hinweis löst das. & Interviews mit Fragen nach vergangenen Situationen („Wann hat zuletzt jemand komisch reagiert?“) & A, B1 & offen \\
+\end{uvtable}
+{\uvsmallfont Tabelle 9: Zu prüfende Hypothesen und Annahmen\par}
+
+\subsection{Interviewfragen (Auszug)}
+Der vollständige Leitfaden steht in Notion unter „Questionaire Prep“. Er wurde am 07.12.2026 um Handmotorik, Lesen, Tagesform, Verlauf, Dialekt und die Sicht der Gesprächspartner:innen (INDIS-Übung), die drei Ausgabemodi und eine offene Frage zum Aufnahmeaufwand ergänzt.
+\begin{itemize}
+\item In welchen Alltagssituationen fühlen Sie sich am häufigsten nicht verstanden?
+\item Was tun Sie heute, wenn Sie jemand nicht versteht? Was tun die anderen?
+\item Wann hat zuletzt jemand komisch reagiert, als Sie etwas gesagt oder gezeigt haben? Was ist dann passiert?
+\item Welche Hilfsmittel oder Apps haben Sie schon ausprobiert, und warum nutzen Sie sie (nicht)?
+\item Möchten Sie den Satz sehen, bevor die App ihn ausspricht, oder soll sie direkt sprechen?
+\item Wie viel Zeit könnten Sie pro Tag in Aufnahmen für Ihr Sprachprofil stecken?
+\item Was müsste passieren, damit Sie Ihre Sprachaufnahmen einer App anvertrauen?
+\item Was darf so eine App auf keinen Fall tun?
+\end{itemize}
+
+\subsection{Rekrutierung}
+\begin{itemize}
+\item Caritas-Netzwerk und Inklusionsbeauftragte (Mira), Mariaberg, Kontakte über die Hochschule, Kontakte von Harald (u.\,a. Sportverein).
+\item Logopädie-Praxen, Reha-Kliniken, neurologische Praxen; Selbsthilfe: Deutsche Parkinson Vereinigung, DMSG, DGM (ALS), Stiftung Deutsche Schlaganfall-Hilfe und regionale Gruppen.
+\item Externer Expertenkontakt: KIT Interactive Systems Lab (Christian Huber), Stand Notion: noch nicht kontaktiert.
+\item Interviews mit Betroffenen nur mit Erwachsenen ab 18 und nur mit unterschriebener Einwilligung (Einwilligungserklärung von Mira, Datenregel von Ayush). Logopäd:innen geben ohne Schweigepflichtentbindung nur anonymisierte Erfahrungen weiter.
+\end{itemize}
+
+\section{Fazit und nächste Schritte}
+
+Unison Voice hat eine klar umrissene, relevante und bisher unterversorgte Zielgruppe: Erwachsene in Deutschland mit Dysarthrie oder Sprechapraxie, die Lautsprache nutzen und im Alltag von Fremden nicht verstanden werden. Zuhörende und Angehörige müssen von Anfang an mitgedacht werden. Die größte Gestaltungsaufgabe ist nicht nur die KI, sondern die Einfachheit für eine überwiegend ältere, oft motorisch eingeschränkte Gruppe und die Kontrolle der Person über das, was ausgegeben wird.
+
+\needspace{10\baselineskip}
+\textbf{Offene Punkte für die Session am 08.12.2026 und danach}
+
+\begin{uvtable}{colspec={X[0.9,l]X[2.6,l]X[1.3,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+Thema & Frage oder Aufgabe & Wer und bis wann \\
+Interviews & Termine festlegen und durchführen; Ergebnisse als bestätigt, widerlegt oder offen in Tabelle 9 eintragen & Mira; neuer Termin im Team festlegen \\
+Verzögerung & Zielwert unter 3~s steht. Offen: Werte für das 95.~Perzentil und für den Offline-Modus (Architektur v2.1 nennt Planungswerte) & Team, nach den ersten Messungen \\
+Sprachausgabe & Deutsche Stimme nach dem Hörtest und Offline-Stimme (Systemstimme oder GPL-Veröffentlichung) entscheiden & Jonathan; war für 24.11.2026 geplant, in Notion noch nicht dokumentiert \\
+Personalisierung & LoRA oder volles Feintuning; zumutbarer Aufnahmeaufwand & Jonathan, Phase 2 (bis 31.01.2027) \\
+Bewertungsprotokoll & Wortfehlerrate und Zeichenfehlerrate gegen ungepasstes Whisper, Top-1- und Top-3-Treffer & Jonathan, geplant bis 08.12.2026 \\
+MDR und KI-Verordnung & Medizinprodukt, Klasse, Status der Nutzertests; Art.~6 Abs.~1 und Art.~50 & Rechtsberatung (Zhale bucht) und Jonathans Risikonotiz, geplant bis 08.12.2026 \\
+Ethikvotum & Antrag für die Nutzertests, die im April 2027 beginnen & Mira und Jonathan, bis Januar 2027 \\
+\end{uvtable}
+
+\textbf{Nächste Schritte:} Diese Fassung zur Session am 08.12.2026 mitbringen und als INDIS-Artefakt in Moodle hochladen; Personas und Empathy Maps nach den Interviews gemeinsam ergänzen; Anforderungen Z-01 bis Z-28 nach jeder Entscheidung aus der Tabelle oben fortschreiben.
+
+\section*{Quellenverzeichnis}
+
+{\uvsmallfont
+Online-Quellen [1] bis [25] abgerufen am 22.10.2026, [26] am 18.11.2026, [27] und [28] am 07.12.2026. Nummern entsprechen den Verweisen im Text.
+
+[1] Deutsche Schlaganfall-Gesellschaft (2025): Factsheet Schlaganfall. \url{https://www.dsg-info.de/wp-content/uploads/2025/09/250825_Factsheet_Schlaganfall.pdf}\par
+[2] Deutsche Hirnstiftung (2023, aktualisiert 14.10.2025): Aphasie: Definition, Symptome und Formen. \url{https://hirnstiftung.org/aphasie-definition-symptome-und-formen/}\par
+[3] Deutsche Schlaganfallbegleitung gGmbH (Björn Steiger Stiftung): Aphasie nach einem Schlaganfall. \url{https://schlaganfallbegleitung.de/folgen/aphasie}\par
+[4] Deutsche Schlaganfallbegleitung gGmbH (Björn Steiger Stiftung): Dysarthrie: Symptome, Ursachen, Behandlung. \url{https://schlaganfallbegleitung.de/folgen/dysarthrie}\par
+[5] Stiftung Deutsche Schlaganfall-Hilfe: Sprechstörungen nach einem Schlaganfall (Dysarthrophonie). \url{https://www.schlaganfall-hilfe.de/de/verstehen-vermeiden/folgen-eines-schlaganfalls/dysarthrophonie-koerperliche-folge-eines-schlaganfalls}\par
+[6] Deutsches Ärzteblatt (18.12.2024): Parkinson-Gesellschaft geht von steigender Zahl an Erkrankten aus. \url{https://www.aerzteblatt.de/news/parkinson-gesellschaft-geht-von-steigender-zahl-an-erkrankten-aus-db226b62-c1a4-47d6-8466-30e41190ba17}\par
+[7] Deutsche Multiple Sklerose Gesellschaft (2026): Welt-MS-Tag 2026, Informationsfaltblatt. \url{https://welt-ms-tag.dmsg.de/fileadmin/public/WeltMSTag/Dokumente/DMSG_wmst2026_Folder_k1a_20260303.pdf}\par
+[8] Deutsches Zentrum für Neurodegenerative Erkrankungen (DZNE): Amyotrophe Lateralsklerose (ALS). \url{https://www.dzne.de/aktuelles/hintergrund/amyotrophe-lateralsklerose-als/}\par
+[9] Deutsche Gesellschaft für Muskelkranke (DGM): Kommunikation und Sprechen bei ALS. \url{https://www.dgm.org/muskelerkrankungen/als/kommunikation/sprechen-bei-als}\par
+[10] MSD Manual, Ausgabe für Patienten: Zerebralparese (CP). \url{https://www.msdmanuals.com/de/heim/gesundheitsprobleme-von-kindern/neurologische-st%C3%B6rungen-bei-kindern/zerebralparese-cp}\par
+[11] Bundesverband für die Rehabilitation der Aphasiker e.\,V.: Leben mit Aphasie. Ratgeber für Betroffene und Interessierte, 3. Aufl. \url{https://aphasiker.de/wp-content/uploads/2023/08/Leben-mit-Aphasie-web.pdf}\par
+[12] Deutscher Bundesverband für Logopädie (dbl): Dysarthrie. \url{https://www.dbl-ev.de/fachwissen-logopaedie/dysarthrie/}\par
+[13] Bitkom e.\,V. (2025): Digitale Teilhabe 2025. Studienbericht (n = 1.003). \url{https://www.bitkom.org/sites/main/files/2025-06/bitkom-studienbericht-digitale-teilhabe-2025.pdf}\par
+[14] Fletcher, A.\,R.; Potts, M.\,W.; Borrie, S.\,A. (2023): Educational Information Improves Listener Attitudes Toward People With Dysarthria Secondary to Parkinson’s Disease. American Journal of Speech-Language Pathology 32(3), 1099–1109. \url{https://pmc.ncbi.nlm.nih.gov/articles/PMC10473394}\par
+[15] Dickson, S.; Brady, M.; Barbour, R.\,S.; Clark, A.\,M.; Paton, G. (2008): Patients’ experiences of disruptions associated with post-stroke dysarthria. International Journal of Language \& Communication Disorders 43(2), 135–153. \url{https://oro.open.ac.uk/30093}\par
+[16] Hasegawa-Johnson, M. et al. (2024): Community-Supported Shared Infrastructure in Support of Speech Accessibility. Journal of Speech, Language, and Hearing Research. \url{https://pubs.asha.org/doi/10.1044/2024_JSLHR-24-00122}\par
+[17] University of Illinois / Newswise (22.04.2024): Speech Accessibility Project now sharing recordings, data. \url{https://www.newswise.com/articles/speech-accessibility-project-now-sharing-recordings-data}\par
+[18] Martin, A. et al. (2025): Project Euphonia: advancing inclusive speech recognition through expanded data collection and evaluation. Frontiers in Language Sciences 4, 1569448. \url{https://www.frontiersin.org/journals/language-sciences/articles/10.3389/flang.2025.1569448/full}\par
+[19] AbilityNet (29.11.2021): How Project Relate can help those with atypical speech patterns. \url{https://abilitynet.org.uk/news-blogs/how-project-relate-can-help-those-atypical-speech-patterns}\par
+[20] Voiceitt: Help Center / FAQ. \url{https://help.voiceitt.com/faq}\par
+[21] Easterseals Crossroads (22.05.2025): Exploring iOS 18’s New Accessibility Features for Speech. \url{https://www.eastersealstech.com/2025/05/22/exploring-ios-18s-new-accessibility-features-for-speech/}\par
+[22] Apotheken Umschau (17.02.2022): Sprachstörungen: Logopädie-App jetzt auch auf Rezept. \url{https://www.apotheken-umschau.de/e-health/sprachstoerungen-logopaedie-app-jetzt-auch-auf-rezept-849453.html}\par
+[23] Deutsches Ärzteblatt / dpa (19.06.2026): Logopäden-Mangel verschärft Wartezeiten für Patienten. \url{https://www.aerzteblatt.de/news/rubriken/vermischtes/logopaden-mangel-verscharft-wartezeiten-fur-patienten-4d6efc22-97d3-4a6b-bc2c-1f83dbbcca9a}\par
+[24] activeMind.legal (28.07.2026): Änderungen der KI-Verordnung durch den Digitalen Omnibus. \url{https://www.activemind.legal/de/guides/aenderungen-ki-verordnung/}\par
+[25] Verordnung (EU) 2016/679 (Datenschutz-Grundverordnung), Art.~9. \url{https://eur-lex.europa.eu/eli/reg/2016/679/oj}\par
+[26] Huber, C.; Kernahan; Waibel, A. (2026): Adapting Foundation ASR Models to Dysarthric Speech: A Case Study. arXiv:2606.31722 (Juni 2026, überarbeitet August 2026). \url{https://arxiv.org/abs/2606.31722}\par
+[27] Aichert, I.: Update Sprechapraxietherapie. Forum Logopädie, Deutscher Bundesverband für Logopädie (dbl). \url{https://www.dbl-ev.de/wp-content/uploads/2025/03/21_05_38-43_Aichert_Update_Sprechapraxietherapie.pdf}\par
+[28] Liepold, M.; Ziegler, W.; Brendel, B.: Hierarchische Wortlisten. Ein Nachsprechtest für die Sprechapraxiediagnostik. Materialien der Entwicklungsgruppe Klinische Neuropsychologie (EKN). \url{https://www.en.ekn.phonetik.uni-muenchen.de/diagnostics_therapy/hwl/ekn_materialien_hwl.pdf}
+
+\textbf{Interne Projektquellen (Notion „Unison Voice – INDIS“):} What’s the challenge?; Kick-Off Notes \& Our Poster; Timeline planing; Role assignment; Anforderungsanalyse (Version 1.0); Zweckbestimmung v1.0 (final) und v1.0.1; Plan to 25.11 (mit den Entscheidungen vom 19.11.2026); INDIS-Übung: Zielgruppe, Standardperson \& Annahmen; Workshop-Aufgabe „6 Bedürfnisse“; Questionaire Prep; First Harald \& Ina Meeting; Architecture (Architektur v2 und v2.1); Lizenztabelle; Datensatz-Prüfung: chuber/dysarthric-speech; Recherche: Kinder und Jugendliche als Nutzende; Unison Voice Compliance and Engineering (Ayush); Contact list; Design \& Brand (One Pager). DHBW INDIS (2026): Präsentation Session 1 vom 20.10.2026 (Personas und Empathy Map nach d.school, Stanford University).\par}
+
+\end{document}

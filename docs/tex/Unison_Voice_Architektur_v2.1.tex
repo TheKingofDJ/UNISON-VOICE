@@ -1,0 +1,396 @@
+% Revised Architecture, Risks and Plan of Action, version 2.1 (English)
+% Build in docs/tex:  lualatex Unison_Voice_Architektur_v2.1.tex  (twice)
+\PassOptionsToPackage{english,ngerman}{babel}
+\documentclass[a4paper]{article}
+\usepackage{unisonvoice}
+\usepackage{needspace}
+\usepackage{xurl}
+\urlstyle{same}
+\hypersetup{pdftitle={Unison Voice · Revised Architecture, Risks and Plan of Action (v2.1)},
+  pdfauthor={Unison Voice Team (owner: Jonathan)},
+  pdfsubject={Architecture, risks and plan of action}}
+\uvfooter{Unison Voice \enspace·\enspace Architecture v2.1 \enspace·\enspace 07.12.2026 \enspace·\enspace internal, not for distribution}
+\makeatletter
+\fancypagestyle{uv}{\fancyhf{}\renewcommand\headrulewidth{0pt}%
+  \fancyfoot[L]{\fontsize{7.5pt}{9pt}\selectfont\color{uvteal}\uv@footer}%
+  \fancyfoot[R]{\fontsize{7.5pt}{9pt}\selectfont\color{uvteal}Page \thepage}}
+\makeatother
+\pagestyle{uv}
+
+\begin{document}
+\selectlanguage{english}
+
+\uvtitle{Revised Architecture, Risks and Plan of Action}{Version 2.1, aligned with intended purpose v1.0.1 and the team decisions up to 07.12.2026}
+
+\begin{uvmeta}{}
+Date & 07.12.2026 \\
+Version & 2.1. Replaces v2 of 28.10.2026. Sections 1 to 16 keep the structure of v2 \\
+Owner & Jonathan (AI/ML and technical architecture); Ayush (backend, security, data handling) \\
+Status & Working document. All numbers are design targets to be measured on real devices, not results \\
+Basis & Intended purpose (Zweckbestimmung) v1.0.1; requirements analysis (Anforderungsanalyse) v1.1; weekly meeting of 19.11.2026; decisions of 25.11.2026; licence table, dataset check and German TTS listening test (18.11.2026); Unison Voice Compliance and Engineering (Ayush); INDIS schedule (INDIS session 1 of 20.10.2026; Notion “Timeline planing”) \\
+Changes & Scope narrowed to adults 18+ with motor speech disorders and German only; three output modes replace “confirm everything”; latency requirement Z-04 (under 3~s); Piper on the server only; Kokoro and the KIT dataset verified; KIT results on adaptation added; plan of action mapped to the INDIS schedule; privacy and regulatory view aligned with the intended purpose. Full list in section 16 \\
+\end{uvmeta}
+
+\begin{uvhint}
+\textbf{Binding documents:} The intended purpose v1.0.1 decides who the app is for and what it may do. Where this architecture and the intended purpose differ, the intended purpose applies. Requirement IDs (Z-01 to Z-28) refer to the requirements analysis v1.1. Section 8 is an engineering view, not legal advice.
+\end{uvhint}
+
+\section{Purpose and scope}
+
+Unison Voice is smartphone software that helps \textbf{adults (18+) with motor speech disorders}, such as dysarthria or apraxia of speech, to be understood in everyday face-to-face conversations \textbf{in German}. It learns the person's pronunciation through a personal speech profile and turns their own utterance into an intelligible version, as synthetic speech, as text, or both. The person stays in control of what is output. The system works online with high accuracy (only with consent) and offline with reduced capability, and it treats voice data as health data.
+
+\textbf{In scope for the INDIS final event (June/July 2027; our final report is due 30.06.2027):} a cloud pipeline, a reduced offline mode (phrase matching, no language model on the device), per-user adaptation tested with a small number of consenting adult volunteers, and an evaluation.
+
+\textbf{Out of scope:} diagnosis, therapy, exercise feedback and progress data for therapists; voice cloning (after the MVP, outside INDIS); telephony; languages other than German; children and young people under 18 (a later extension that needs a new intended purpose); large-scale deployment; certification as a medical device.
+
+\section{Design principles}
+
+\begin{enumerate}
+\item \textbf{The user decides.} The person chooses one of three output modes (section 9). Review before output (mode 2) is the default. The app shows uncertainty instead of hiding it.
+\item \textbf{Never invent content.} The system reproduces what was said, not what was meant. It may fix word boundaries and grammar; it must not add facts or change meaning.
+\item \textbf{Measure before optimizing.} Every component must justify itself against a baseline on real or realistic data.
+\item \textbf{Privacy by design.} Online processing only with explicit consent; audio is processed in memory and not stored. Offline mode keeps all data on the device. The system learns only from data the person has released.
+\item \textbf{One interface, two engines.} The UI talks to an abstract \texttt{SpeechTranslationService}. Cloud and on-device engines sit behind it.
+\item \textbf{Start small.} The cloud path ships first. Offline starts as simple as possible.
+\end{enumerate}
+
+\section{Architecture}
+
+\subsection{Tiers}
+
+\begin{uvtable}{colspec={X[0.8,l]X[2,l]X[1.8,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+Tier & Responsibility & Choice \\
+Client & Capture, pre-roll buffer, voice activity detection (VAD), UI with the three output modes, playback & Flutter (iOS and Android) \\
+Router & Chooses cloud or offline per utterance, based on consent, user setting, connectivity and latency & Dart service with a manual “offline only” lock \\
+Cloud pipeline & ASR, phrase matching and text normalization, TTS & Python and FastAPI on a GPU server \\
+Offline pipeline & ASR, phrase matching, TTS on the device & whisper.cpp, phrase matcher, system voice of the phone (proposed) \\
+Profile store & Phrasebook, vocabulary, released correction pairs, model or adapter per user, voice settings & SQLite on the device; PostgreSQL on the server only with explicit consent \\
+\end{uvtable}
+
+\subsection{Cloud path}
+
+Audio streams over TLS (\texttt{wss://}) to the server. It is processed in memory and not written to disk. To reach the latency target (section 6), parts of the sentence are processed while the person is still speaking, not only after the whole sentence (decision of 19.11.2026).
+
+\begin{enumerate}
+\item VAD-segmented audio at 16~kHz mono.
+\item ASR with faster-whisper (large-v3-turbo as the starting model), adapted per user (section 7).
+\item Intelligible version: matching against the user's phrasebook and vocabulary, correction of word boundaries and grammar, up to three alternatives and a confidence value (Z-23, Z-24). An instruction-tuned LLM (preferred: Qwen2.5-7B-Instruct, Apache-2.0) is evaluated against phrase matching alone and stays only if it improves results without producing fluent but wrong sentences (hypothesis H10).
+\item TTS with a German Piper voice on the server (section 4.2). In modes 2 and 3 the client first shows the candidates; speech is produced only after release.
+\item Text and audio returned to the client.
+\end{enumerate}
+
+Denoising (DeepFilterNet) and speaker diarization (pyannote) are optional modules, not part of the MVP. They are added only if measurements show they improve accuracy on real recordings.
+
+\subsection{Offline path}
+
+\begin{enumerate}
+\item whisper.cpp with the base model, or small on devices with enough RAM.
+\item A constrained phrase matcher as the normalizer. It matches the transcript and the n-best alternatives against the user's phrasebook and vocabulary and offers the top three candidates.
+\item No language model on the device in the MVP. A small LLM (1--3B parameters, quantized) is a later option, only if evaluation shows a benefit and the device has headroom.
+\item TTS with the phone's system voice (proposed; decision open, section 4.2). Piper is not bundled in the app because of its GPL licence.
+\end{enumerate}
+
+Loading models only when needed (lazy loading) and unloading them sequentially is mandatory on devices with 4~GB RAM. Offline recognition is clearly weaker, especially for more severe speech disorders; the app says so openly (Z-26).
+
+\subsection{Router behaviour}
+
+\begin{itemize}
+\item No consent to online processing: offline only.
+\item Consent given, online and stable: use the cloud.
+\item Offline or unstable: use the offline path.
+\item Dropout during an utterance: the client keeps a local in-memory copy of the current utterance and, if the server does not respond within a timeout, re-runs it offline. The timeout must be measured against the real server response time. The v1 value of 1.2~s was shorter than the cloud pipeline's own budget and must not be copied.
+\end{itemize}
+
+\section{Components}
+
+\subsection{Selection and licences}
+
+Licences as checked in the licence table of 18.11.2026.
+
+\begin{uvtable}{colspec={X[1,l]X[1.7,l]X[1.1,l]X[1.9,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+Function & Choice & Licence & Note \\
+UI & Flutter & BSD-3-Clause & Free \\
+Capture & flutter\_recorder or flutter\_sound & Apache-2.0; MPL-2.0 & flutter\_sound: changes to the package files themselves must be published \\
+VAD & Silero VAD & MIT & One VAD only; disable automatic gain control where the OS allows \\
+Cloud ASR & faster-whisper (CTranslate2) with Whisper large-v3-turbo & MIT & Free \\
+Edge ASR & whisper.cpp with Whisper base or small & MIT & Bindings: whisper\_cpp\_flutter\_plus (small package) or own FFI \\
+Normalization (cloud) & Phrase matcher; Qwen2.5-7B-Instruct under evaluation & Apache-2.0 & Llama 3.1 8B possible (community licence, “Built with Llama”) \\
+Normalization (edge) & Phrase matcher only in the MVP & -- & Qwen2.5-3B-Instruct is research-only and must not be used; Llama 3.2 1B/3B and Gemma 3 1B have usage terms \\
+TTS (cloud) & Piper (piper1-gpl) with thorsten or kerstin (medium) & GPL-3.0; voices CC0 & Server only; espeak-ng is GPL-3.0 as well \\
+TTS (offline) & System voice of iOS or Android (proposed) & Part of the OS & Decision open \\
+Optional & DeepFilterNet; pyannote speaker-diarization-3.1 & MIT or Apache-2.0; MIT, gated & Not in the MVP; pyannote needs acceptance of the terms on Hugging Face \\
+Recording tool & TEQST & GPL-3.0 & Operate ourselves only, do not build into the app \\
+\end{uvtable}
+
+\subsection{TTS and German (updated)}
+
+\begin{itemize}
+\item \textbf{Kokoro-82M has no German voice} (confirmed 18.11.2026). It is not used.
+\item \textbf{Piper listening test:} eight German Piper voices were measured on 18.11.2026. By licence and measurements, thorsten (medium) and kerstin (medium) lead: both CC0, current model format, about 0.07~s compute per second of audio. That would allow a male and a female voice. pavoque is excluded (CC BY-NC-SA); eva\_k, karlsson and ramona are excluded (licence not confirmed, wrong “ich” sound); mls needs attribution and speaks about half as fast. \textbf{Open:} the team's ratings and the decision planned for 24.11.2026 are not documented in Notion.
+\item \textbf{Licence:} Piper and espeak-ng are GPL-3.0. On our server this is unproblematic. Inside the app the whole app would fall under the GPL, which according to the FSF does not fit the iOS App Store terms. Piper therefore runs on the server only. For offline mode the phone's system voice is proposed; the alternative is to publish the app under the GPL. Decision open.
+\item \textbf{Recognisable synthetic voice:} the output must be recognisable as synthetic, with an optional notice for conversation partners (Z-13, Z-22; AI Act Art.~50).
+\item \textbf{Own voice:} a personalized voice (voice cloning) comes after the MVP, outside INDIS, with separate consent (Z-12).
+\end{itemize}
+
+\subsection{Dependency risk}
+
+Several Flutter plugins are small, young packages. Status from the licence table: whisper\_cpp\_flutter\_plus is small (6 likes, about 2,600 downloads); llama\_cpp\_dart had its last stable release ten months ago and an unverified uploader, which is a maintenance risk; flutter\_recorder is actively maintained. Treat performance claims (for example GPU speed-ups) as marketing until measured. Keep the fallback of binding whisper.cpp directly through FFI.
+
+\section{Audio and decoding rules}
+
+The numbers below are starting values to tune, not facts.
+
+\begin{itemize}
+\item \textbf{Pre-roll buffer:} keep about 250~ms before detected speech so soft onsets and initial consonant blocks are not clipped.
+\item \textbf{End of speech:} people with dysarthria or apraxia of speech often pause longer within a sentence or restart a word. The pause length is configurable per user (for example 0.8--2.0~s), with hold-to-talk and tap-to-send as alternatives (Z-27). v1's 0.5~s is too short.
+\item \textbf{VAD:} probability threshold around 0.4--0.5. Minimum speech length 100--150~ms to start. v1's 250~ms minimum can drop short words such as “Ja” or “Hilfe”.
+\item \textbf{Hallucination control:} feed Whisper only speech segments, and discard outputs with low confidence, repeated tokens or known phantom phrases. whisper.cpp rejects audio shorter than 1~s, so short utterances are padded; test that padding does not itself cause hallucinations. Unadapted Whisper produced more wrong words than the sentence had (section 7.2).
+\item \textbf{Prompting:} provide the user's frequent vocabulary through the initial prompt, and read token probabilities to detect low-confidence results.
+\item \textbf{Sample rate:} 16~kHz mono is sufficient for the MVP. Do not upsample to 48~kHz unless denoising is adopted and shown to help.
+\end{itemize}
+
+\section{Latency targets}
+
+\textbf{Requirement Z-04} (decisions of 19.11. and 25.11.2026): the intelligible version should be available \textbf{in under 3~seconds} after the detected end of the utterance. Sentence parts are processed continuously while the person speaks. The value is measured once a prototype exists, on real devices, and separately from the person's speaking time, the end-of-speech pause and the review time in modes 2 and 3. Until then it is a target, not a guaranteed property. To the outside we say “in wenigen Sekunden”, never “in Echtzeit”.
+
+\begin{uvtable}{colspec={X[2,l]X[1,l]X[1,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+Stage (planning values from v2) & Online & Offline \\
+Transport & 0.1--0.3~s & negligible \\
+ASR & 0.3--0.8~s & 1--3~s (base/small) \\
+Phrase matching or normalization & 0.3--0.8~s & 0.1--0.8~s \\
+TTS & 0.2--0.5~s & 0.3--0.6~s (system voice: to be measured) \\
+Typical total & about 1--2.5~s & about 2--5~s \\
+\end{uvtable}
+
+Measurements are reported as median and 95th percentile, online and offline. \textbf{Open:} v2 also named a 95th-percentile goal (online up to 5~s, offline up to 8~s) and an 8~s ceiling. These are planning values, not team decisions; the team sets them after the first measurements. The offline typical total may exceed the 3~s target; this is reported openly.
+
+\section{Data and adaptation}
+
+\subsection{Datasets: what each is useful for}
+
+\begin{uvtable}{colspec={X[1.1,l]X[1.5,l]X[2.2,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+Dataset & Realistic use & Licence and caution \\
+chuber/dysarthric-speech (KIT, German) & Pipeline building, baseline measurements, correction-pair design & Verified 18.11.2026: one speaker with dysarthria, about 92~h read speech and 8.8~h corrections; CC BY-NC 4.0, gated. Research only: models trained on it must not go into a commercial product. Results do not generalize \\
+Saarbrücken Voice Database & Robustness of preprocessing & CC BY 4.0 (attribution). Sustained vowels and one sentence; not suited for training ASR \\
+UA-Speech, TORGO & English benchmarks and stress tests & Research or non-commercial terms; check before download. English, small vocabularies or few speakers \\
+Euphonia & Methodology reference only & A research programme, not an open dataset \\
+Synthetic dysarthric speech & Augmentation experiments & Verify source and quality \\
+\end{uvtable}
+
+\subsection{What actually drives accuracy}
+
+Open datasets will not make the system good for a specific person; per-user data will. The KIT case study (Huber, Kernahan and Waibel, arXiv:2606.31722) confirms this for one German speaker:
+
+\begin{uvtable}{colspec={X[2.2,l]X[1,l]X[1,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+Model and data & WER read speech & WER corrections \\
+whisper-large-v3 without adaptation & 128.4\,\% & 109.7\,\% \\
+Full fine-tuning, 1.4~h of data & 15.8\,\% & 38.0\,\% \\
+Full fine-tuning, 22.5~h of data & 10.7\,\% & 16.1\,\% \\
+Full fine-tuning, all data & 9.7\,\% & 7.8\,\% \\
+LoRA (rank 8), same amount of data & 15--39\,\% worse than full fine-tuning & \\
+Qwen3-ASR-1.7B, all data & 14--16\,\% & \\
+\end{uvtable}
+
+Consequences: personalization is a precondition, not an optimization. v2 planned an enrolment of “a few minutes”; the largest jump in the study came with 1.4~hours. How much recording is reasonable for our users is open and will be clarified with speech therapists (hypothesis H7). Enrolment stays short and low-fatigue per session (Z-08), spread over several sessions, with a growing phrasebook and released correction pairs. For apraxia of speech, errors vary even for the same utterance; whether personalization helps there as much is open (H12).
+
+\subsection{Adaptation}
+
+\begin{itemize}
+\item \textbf{LoRA or full fine-tuning:} v2 planned per-user LoRA adapters. The KIT study found LoRA 15--39\,\% worse than full fine-tuning, while full fine-tuning needs a large model per person. Decision in INDIS phase 2 (by 31.01.2027).
+\item A LoRA adapter is tied to the model it was trained on. An adapter for large-v3-turbo cannot be merged into the base model on the device. The edge model needs its own fine-tuning or a distillation step; a personalized edge model is a stretch goal, not an MVP item.
+\item faster-whisper (CTranslate2) does not hot-swap adapters at connection time. For the pilot, pre-merge and convert a model per user and cache it. Check GPU memory per concurrent user.
+\item \textbf{Per-user isolation:} user data is never mixed into a shared base model. Phrasebook, correction pairs and the per-user model can be deleted with one command (GDPR Art.~17).
+\item Correction pairs and recordings are stored and used for training only with consent (Z-25).
+\end{itemize}
+
+\section{Privacy, legal and regulatory}
+
+This section is an engineering view, not legal advice. The binding preliminary assessment is section 9 of the intended purpose; the legal consultation (DHBW start-up centre or IHK) checks it.
+
+\begin{itemize}
+\item \textbf{GDPR.} Voice data from a person with a speech disorder is very likely health data under Art.~9. Required: explicit consent (Art.~9(2)(a)), a data protection impact assessment before tests with the app (Art.~35, with advice from the DHBW data protection officer), a processing agreement with every host (Art.~28), and a deletion function (Art.~17).
+\item \textbf{Three separate opt-ins} (Ayush's GDPR note): (1) participation in interviews, (2) online processing during tests, (3) storing correction pairs and voice samples for personal training. Revoking consent must be as easy as giving it. Consent material in Leichte Sprache.
+\item \textbf{Consent capacity.} Legal guardianship does not remove the capacity to consent. A person who understands the processing consents themselves. The guardian is involved only under a matching reservation of consent (§~1825 BGB) or if the person lacks capacity and the guardian's scope covers it; the person's wishes still apply (§~1821 BGB).
+\item \textbf{“Zero retention” wording.} Say “audio is processed in memory and not stored”. Do not promise cryptographic overwriting of RAM. Check logs, crash dumps, swap, reverse proxies and monitoring tools for stray audio or transcripts.
+\item \textbf{Team tools.} Notion stores data in the USA. No recordings, real names or health information in Notion, WhatsApp, Discord or GitHub; interview notes use codes only (P01, P02, \ldots).
+\item \textbf{Bystanders.} Conversation partners are not recorded or identified. Hold-to-talk in noisy places, VAD gating and no persistent audio on the server limit incidental recording.
+\item \textbf{Medical device (MDR).} Software that compensates for a disability is probably a medical device (Art.~2(1)); without information for diagnostic or therapeutic decisions it would probably be class~I (Annex VIII, rule 11). The INDIS prototype is not placed on the market. Whether tests with volunteers count as a clinical investigation is open.
+\item \textbf{EU AI Act.} Under Art.~6(1) an AI system is high-risk only if the product falls under Annex~I law \emph{and} needs a third-party conformity assessment. Class~I needs no notified body, so Unison Voice is \textbf{probably not high-risk}. This differs from the Legal Checklist and from the Notion page “Compliance and Engineering” and must be checked. Independently: transparency for synthetic audio (Art.~50) and AI literacy in the team (Art.~4).
+\item \textbf{Pilot.} Tests with volunteers start in April 2027, with adults 18+ only. The ethics review application is due by January 2027 (Mira and Jonathan).
+\end{itemize}
+
+\section{User control and safety}
+
+The largest functional risk is that the system outputs a fluent but wrong sentence for the person.
+
+\begin{uvtable}{colspec={X[0.9,l]X[2.6,l]X[1.3,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+Mode & Behaviour & Safeguard \\
+1. Direct & Output as speech and text right after the end of speech, without review & Stop button cancels the output at once (Z-20); risk explained when choosing the mode (Z-21) \\
+2. With review (default) & Raw text, suggestion, up to three alternatives and confidence appear first; output only after release; the person can edit, discard or type & Default for every new profile \\
+3. Display only & Review and release as in mode 2, then large text on the display, no sound & For noisy places or discretion \\
+\end{uvtable}
+
+\begin{itemize}
+\item The person can switch modes at any time (Z-06).
+\item Configurable preview time and tap size, set with each user. v1's fixed 500~ms is too short for many users with motor impairments.
+\item Non-speech fallback: saved phrases and favourites, typing and symbols for days when recognition fails (Z-14).
+\item Never invent content: the normalizer may fix grammar and word boundaries; low-confidence input leads to candidates, not guesses (Z-24).
+\item Disclosure: the synthetic voice is recognisable; an optional notice for conversation partners is controlled by the person (Z-13, Z-22).
+\item Very simple interface with as few actions as possible per step (decision of 19.11.2026; Z-07).
+\end{itemize}
+
+\section{Pros}
+
+\begin{itemize}
+\item Higher accuracy online and continuity offline, with a clear separation between the two engines.
+\item Privacy is part of the design: opt-in cloud, local-only mode, deletion, learning only with release.
+\item Open-weight models reduce vendor lock-in and per-minute fees, subject to the licence table.
+\item A phrasebook with candidate selection is a robust answer to low-confidence recognition and to LLM hallucination.
+\item Three output modes balance speed and control and keep the default safe.
+\item The abstract service interface lets us test and replace engines.
+\end{itemize}
+
+\section{Cons and limits}
+
+\begin{itemize}
+\item Two pipelines mean double the testing, and results will differ between modes.
+\item Offline accuracy for more severe speech disorders will be clearly lower. Set expectations early.
+\item Per-user adaptation needs per-user data, which is tiring to collect; the KIT study suggests hours rather than minutes.
+\item A GPU server is a running cost and an operations burden. Hosting at an institution still needs a clear service owner.
+\item The KIT dataset is research-only; it helps build the pipeline but cannot be the basis of a product.
+\item Apraxia of speech may benefit less from personalization because errors vary.
+\item Platform vendors are moving into atypical speech recognition (for example Apple). The KIT research app already combines a German personalized model with a phone app. Our difference: a tool for many people, offline mode, output control and data protection.
+\item Regulatory classification is not settled.
+\end{itemize}
+
+\section{Hurdles and mitigations}
+
+\begin{uvtable}{colspec={X[1.3,l]X[1.2,l]X[2.2,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+Hurdle & Why it matters & Mitigation \\
+German TTS not decided & Blocks speech output & Piper thorsten or kerstin (medium) on the server; decide and document the listening test \\
+No GPL code in the app & App Store conflict & Piper server-only; system voice offline (decision open) \\
+Memory and thermal limits on phones & App termination offline & Lazy load, sequential unload, no on-device LLM, test on 4~GB devices \\
+Low ASR accuracy for severe speech & Product unusable & Per-user adaptation, phrasebook, mode 2 as default, symbols and typing \\
+Adaptation needs much data & Fatigue, dropout & Short sessions, therapist support, decide LoRA or full fine-tuning on measurements \\
+Too little and too narrow training data & Models do not generalize & Per-user enrolment, therapist partnership, realistic expectations from public data \\
+Endpointing cuts long pauses & Truncated sentences & Per-user pause length, hold-to-talk, tap-to-send \\
+Wrong sentence output & Loss of trust and autonomy & Mode 2 default, candidates, stop button in mode 1, constrained normalization \\
+Licence conflicts & Cannot ship or must not commercialize & Licence table per component before adoption; KIT data research-only \\
+Plugin maintenance & Delays & Evaluate packages early, keep direct FFI as plan B \\
+Consent and ethics for vulnerable users & Pilot cannot start & DPIA and ethics application by January 2027; adults only \\
+Scope versus team capacity (four people, theory phases) & Deadline missed & Checkpoints and cuts in section 13 \\
+\end{uvtable}
+
+\section{Plan of action}
+
+The dates of v2 (MVP November 2026 to January 2027) no longer apply. Since 18.11.2026 the INDIS schedule is binding. The official INDIS dates (slide “Ausblick und Termine”, INDIS session 1 of 20.10.2026) are: kick-off 09.--11.10.2026; online sessions on 20.10.2026, 08.12.2026, 19.01., 16.02., 16.03., 20.04.\ and 15.06.2027; deep-dive sessions in person on 25.11.2026 and 11.05.2027; interim event in person on 03.03.2027; final event in June or July 2027 (the exact day had not been published by 07.12.2026). The requirements analysis is due at session 3 on 08.12.2026. The phase periods are the team’s planning (Notion “Timeline planing”); the work packages of v2 are distributed over them as follows.
+
+\begin{uvtable}{colspec={X[1.1,l]X[1,l]X[2.4,l]X[1.5,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+INDIS phase & Period & Technical work & Checkpoint \\
+Phase 1: Deep Dive & until 08.12.2026 (session 3) & German voice decision (open), dataset check (done 18.11.), licence table (done 18.11.), evaluation protocol (open, due 08.12.), first contact with speech therapy (in progress) & A: at session 3 on 08.12.2026 \\
+Phase 2: Concept & 23.11.2026 to 31.01.2027 & System architecture and interfaces, pipeline skeleton, baseline with unadapted Whisper, decision LoRA or full fine-tuning, click prototype, ethics review application & B: architecture and baseline values, 31.01.2027 \\
+Interim event & 03.03.2027, in person & Pitch with concept, click prototype, architecture and baseline values & \\
+Phase 3: MVP & 15.02. to 30.04.2027 & End-to-end cloud MVP with the three modes, personalization with consent, reduced offline mode (phrase matching, no on-device LLM) & C: MVP runs on real phones, 30.04.2027 \\
+Phase 4: Testing & 12.04. to 28.05.2027 & User tests with adults (18+), comparison with the baseline values & \\
+Iteration and finalization & 03.05. to 30.06.2027 & Improvements, documentation, evaluation & D: final report, 30.06.2027 \\
+Final event & June/July 2027, day not yet published & Final pitch and demonstration of the evaluated prototype & \\
+\end{uvtable}
+
+\textbf{If time runs short, cut in this order:} (1) on-device LLM, (2) denoising and diarization, (3) personalized offline models. Voice cloning and English support from the v2 list are no longer in scope. \textbf{Never cut:} review before output (mode 2) and the stop button, the evaluation, and the consent process.
+
+\section{Success metrics}
+
+\begin{itemize}
+\item Word error rate and character error rate against the unadapted Whisper baseline, by user and severity.
+\item Intent accuracy: how often the correct phrase is among the top 1 and top 3 candidates.
+\item Rate of fluent but wrong outputs (hypothesis H10).
+\item Time from end of speech to intelligible version, median and 95th percentile, online and offline, measured separately from pause and review time (Z-04).
+\item Fallback rate, number of corrections per session, and how often users keep mode 2 (hypothesis H3).
+\item Fatigue and satisfaction ratings from volunteers and therapists.
+\item Crash-free sessions and memory peaks on 4~GB devices.
+\end{itemize}
+
+\section{Verification checklist}
+
+\begin{uvtable}{colspec={X[2,l]X[0.7,l]X[2.2,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+Item from v2 & Status & Result \\
+Kokoro language coverage & done & No German (18.11.2026) \\
+Chosen German TTS & open & Listening test measured; recommendation thorsten and kerstin (medium); ratings and decision not documented \\
+Licences of Piper, espeak-ng, LLMs, pyannote, datasets, voices & done & Licence table of 18.11.2026; offline voice still open \\
+chuber/dysarthric-speech and its paper & done & Section 7; dataset check of 18.11.2026 \\
+EU AI Act timelines and Art.~50 & partly & Digital Omnibus dates documented in the requirements analysis; classification to be confirmed in the legal consultation \\
+MDR assessment for the intended purpose & open & Intended purpose v1.0.1, section 9; legal consultation not yet booked (Notion, 07.12.2026) \\
+Status of the Flutter plugins & done & Licence table; maintenance risk for llama\_cpp\_dart \\
+Real LLM sizes and German quality on the device & deferred & No on-device LLM in the MVP \\
+\end{uvtable}
+
+\section{Corrections}
+
+\subsection{Corrections in v2.1 compared with v2}
+
+\begin{uvtable}{colspec={X[1.6,l]X[2.4,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+v2 statement & v2.1 \\
+“Dysarthric or otherwise atypical speech” & Adults 18+ with dysarthria or apraxia of speech; no aphasia, no stuttering, no children \\
+“German first and English second” & German only; English is not in scope \\
+“Never speaks an uncertain interpretation without confirmation”; confirm everything in the pilot & Three output modes; mode 2 (review) is the default; mode 1 with stop button \\
+“Project ceiling of 8~s is a requirement” & Z-04: under 3~s as the target; 95th percentile and ceiling open \\
+Piper with the same German voice online and offline & Piper on the server only (GPL); system voice offline (proposed) \\
+Kokoro marked “verify” & Confirmed: no German \\
+chuber dataset marked “verify” & Verified: one speaker, CC BY-NC 4.0, research only \\
+Enrolment of “a few minutes” & KIT: largest jump with 1.4~h; reasonable effort open \\
+Per-user LoRA adapters & LoRA or full fine-tuning decided in phase 2 \\
+LLM normalizer as the default cloud step & Phrase matching first; LLM only if the evaluation justifies it \\
+Plan of action November 2026 to June 2027 (v2 dates) & INDIS schedule (section 13) \\
+“Probably not an Annex III high-risk category” & Plus Art.~6(1) assessment: probably not high-risk; to be checked \\
+Consent planned “with therapists and guardians” & Person consents themselves; guardian only in the cases in section 8 \\
+\end{uvtable}
+
+\subsection{Corrections from v1 (kept from v2)}
+
+\begin{uvtable}{colspec={X[1.6,l]X[2.4,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+v1 claim & Correction \\
+Cloud TTS with Kokoro-82M for German & Kokoro has no German; Piper on the server \\
+Offline stack 293~MB with an 88~MB LLM & An offline LLM typically needs 0.8~GB or more on disk; no on-device LLM in the MVP \\
+LoRA from the cloud turbo model merged into ggml-base & Not possible; separate edge training needed \\
+LoRA loaded at WebSocket handshake & Use pre-merged per-user models in the pilot \\
+Everything MIT or Apache-2.0 & Piper and espeak-ng are GPL-3.0; several models have custom licences \\
+0.5~s silence cutoff and 150--300~ms end of speech & Contradictory; now configurable per user \\
+Two stacked VADs & One VAD (Silero) \\
+Latency table presented as results & Now targets to be measured \\
+1.2~s cloud timeout & Must exceed the real response time; measure it \\
+500~ms human override & Configurable, with mode 2 as the default \\
+Cryptographic overwrite of RAM & Replaced with “processed in memory, not stored” \\
+“Non-medical” classification as settled & Probably a medical device (class~I); assessment open \\
+Reference list with irrelevant sources and mismatched footnotes & Sources rebuilt from verified documents (see below) \\
+\end{uvtable}
+
+\section*{Sources}
+
+{\uvsmallfont\tolerance=9999
+\textbf{Internal (Notion “Unison Voice – INDIS”):} Unison Voice – Revised Architecture, Risks and Plan of Action v2 (28.10.2026); Architecture; Zweckbestimmung v1.0.1 (07.12.2026); Anforderungsanalyse v1.1 (07.12.2026); Lizenztabelle: Software, Modelle, Stimmen und Datensätze (18.11.2026); Datensatz-Prüfung: chuber/dysarthric-speech (18.11.2026); Hörtest deutsche Piper-Stimmen (18.11.2026); Plan to 25.11; Unison Voice Compliance and Engineering (Ayush); Timeline planing.
+
+\textbf{External:} Huber, C.; Kernahan; Waibel, A. (2026): Adapting Foundation ASR Models to Dysarthric Speech: A Case Study. arXiv:2606.31722, \url{https://arxiv.org/abs/2606.31722} · Kokoro-82M, VOICES.md, \url{https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md} · rhasspy/piper-voices (de\_DE), \url{https://huggingface.co/rhasspy/piper-voices/tree/main/de/de_DE} · Regulation (EU) 2017/745 (MDR), 2024/1689 (AI Act) and 2016/679 (GDPR), \url{https://eur-lex.europa.eu}.\par}
+
+\end{document}

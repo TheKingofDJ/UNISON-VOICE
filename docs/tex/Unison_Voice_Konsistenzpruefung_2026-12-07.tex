@@ -1,0 +1,160 @@
+% Konsistenzprüfung aller Unison-Voice-Dokumente, Stand 07.12.2026
+% Übersetzen im Ordner docs/tex:  lualatex Unison_Voice_Konsistenzpruefung_2026-12-07.tex  (zweimal)
+\documentclass[a4paper]{article}
+\usepackage{unisonvoice}
+\usepackage{needspace}
+\hypersetup{pdftitle={Unison Voice · Konsistenzprüfung (07.12.2026)},
+  pdfauthor={Unison Voice Team (erstellt von Jonathan)},
+  pdfsubject={Prüfung aller Dokumente auf Stringenz und Kontinuität}}
+\uvfooter{Unison Voice \enspace·\enspace Konsistenzprüfung \enspace·\enspace Stand 07.12.2026 \enspace·\enspace intern, nicht zur Weitergabe}
+
+\begin{document}
+
+\uvtitle{Konsistenzprüfung aller Dokumente}{Abgleich mit der Zweckbestimmung, Befunde, Korrekturen und offene Aufgaben vor der INDIS-Session am 08.12.2026}
+
+\begin{uvmeta}{}
+Stand & 07.12.2026; am Abend ergänzt um die Umsetzung aller offenen Punkte, die keine Teamentscheidung brauchen \\
+Erstellt von & Jonathan \\
+Maßstab & Zweckbestimmung v1.0.1 und die Entscheidungen vom 18.11., 19.11. und 25.11.2026 (Abschnitt 1) \\
+Geprüft & Alle Dokumente im Repository (README, docs/) und im Notion-Workspace „Unison Voice – INDIS“: Anforderungsanalyse, Zweckbestimmung, Architecture (v1, v2), Compliance and Engineering, Legal (Entwürfe, Legal Checklist), Timeline planing, Team Availability, Plan to 25.11, INDIS-Übung, Workshop „6 Bedürfnisse“, Questionaire Prep, Hörtest, Lizenztabelle, Datensatz-Prüfung, Recherche Kinder, One Pager, Status-Folien, Contact list, Meeting Notes, Kanban Board \\
+Ergebnis & 4 Dokumente neu gebaut, README aktualisiert, One Pager angepasst, Notion-Seiten und Datenbankeinträge korrigiert (Abschnitte 3 und 4). 59 Befunde: 52 erledigt, 5 offen, weil sie eine Entscheidung oder Inhalte des Teams brauchen, 2 bleiben bewusst als Historie \\
+\end{uvmeta}
+
+\begin{uvcore}
+\textbf{Kurz gesagt:} Die Anforderungsanalyse war noch auf dem Stand vom 22.10.2026 und widersprach der Zweckbestimmung in acht Punkten (Verzögerung, Ausgabemodi, Sprechapraxie, eigene Stimme, Telefonie, therapienahe Funktionen, Kinder, „Echtzeit“); mehrere Aussagen der Zweckbestimmung hatten keine Anforderung. Sie liegt jetzt als Version 1.1 vor. Die Zweckbestimmung selbst enthielt einen falschen Verweis (Personas Mia und Günter) und eine falsche Aussage zur Einwilligung bei rechtlicher Betreuung; beides ist in Version 1.0.1 berichtigt. Am Abend des 07.12.2026 wurden auch die Punkte anderer Teammitglieder umgesetzt: Compliance-Seite, One Pager, Fragebogen, Timeline nach dem offiziellen INDIS-Terminplan und Kanban-Status. Offen bleiben nur Punkte, die eine Entscheidung oder Inhalte des Teams brauchen: Interviews, Stimmenentscheidung, die leeren Seiten „Emails“ und „Meeting Notes 03.12.26“, und der KIT-Kontakt. Drei doppelte, leere Einträge wurden nach Rücksprache gelöscht (Nr.~49, 52, 55).
+\end{uvcore}
+
+\section{Maßstab: der Entscheidungsstand}
+
+\begin{uvtable}{colspec={X[0.9,l]X[2.6,l]X[1.1,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+Thema & Stand & Quelle \\
+Zielgruppe & Erwachsene ab 18 mit motorischen Sprechstörungen: Dysarthrie und Sprechapraxie. Nicht: Aphasie, Stottern (vorerst), unter 18 (spätere Erweiterung) & 19.11. und 25.11.2026; ZB 3 \\
+Sprache und Umfeld & Nur Deutsch; Gespräche von Angesicht zu Angesicht; keine Telefonie & ZB 4 und 6 \\
+Ausgabemodi & 1. Direkt mit Stopp-Taste, 2. Mit Prüfung (voreingestellt), 3. Nur Anzeige & 19.11.2026; ZB 2 und 4 \\
+Verzögerung (Z-04) & Ziel unter 3~s; Satzteile laufend verarbeiten; gemessen am Prototyp, getrennt von Pause und Prüfzeit & 19.11. und 25.11.2026; ZB 7 \\
+Therapienahes & Z-18 und Übungsfeedback gestrichen; keine Diagnose, keine Therapie & 25.11.2026; ZB 6 \\
+Eigene Stimme & Nach dem MVP, nicht im INDIS-Umfang & 25.11.2026; ZB 6 \\
+Bedienung & Sehr einfach, möglichst wenige Bedienhandlungen & 19.11.2026; ZB 5 \\
+Zeitplan & Der INDIS-Zeitplan gilt, nicht der Plan aus Architektur v2 & 18.11.2026 \\
+INDIS-Termine & Kick-off 09.--11.10.2026; Online-Sessions 20.10., 08.12.2026, 19.01., 16.02., 16.03., 20.04., 15.06.2027; Deep Dive in Präsenz 25.11.2026 und 11.05.2027; Zwischenevent 03.03.2027 (Präsenz); Abschlussevent Juni/Juli 2027, Tag noch nicht veröffentlicht. Die Anforderungsanalyse ist zur Session 3 am 08.12.2026 fällig & INDIS-Session 1 (20.10.2026), Folie „Ausblick und Termine“; DHBW-Webseiten \\
+Sprachausgabe & Kokoro hat kein Deutsch; Piper (GPL) nur auf dem Server; offline Systemstimme vorgeschlagen & Lizenztabelle, 18.11.2026 \\
+Regulatorik & Wahrscheinlich Medizinprodukt Klasse I, voraussichtlich kein Hochrisiko-KI-System; Art.~50 gilt & ZB 9 (vorläufig) \\
+\end{uvtable}
+
+\section{Neu gebaute und aktualisierte Dokumente}
+
+\begin{uvtable}{colspec={X[1.3,l]X[0.9,l]X[2.5,l]X[1.2,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+Dokument & Ersetzt & Wichtigste Korrekturen & Ablage \\
+Anforderungsanalyse v1.1 (deutsch) & Zielgruppen\-analyse v1.0 vom 22.10.2026 & Zielgruppe nach ZB; Segment A3 Sprechapraxie; Persona Erika; Standardperson und Ränder aus der INDIS-Übung; Z-04, Z-06, Z-14 geändert; Z-20 bis Z-28 neu; Z-12 und Z-19 später; Z-16 und Z-18 gestrichen; Abgleichtabelle mit der ZB; KIT im Lösungsvergleich; Hypothesen H1 bis H13 & docs/ und Notion „Anforderungsanalyse“ \\
+Zweckbestimmung v1.0.1 (deutsch) & v1.0 vom 25.11.2026 & Einwilligung bei rechtlicher Betreuung; Stand des One Pagers und der Compliance-Seite; falscher Verweis auf Mia, Günter und Segmente; Abgleich mit der Anforderungsanalyse. Zielgruppe, Funktionen und Ausschlüsse unverändert & docs/ und Notion „Zweckbestimmung v1.0.1 (final)“ \\
+Architektur v2.1 (englisch, wie v2) & v2 vom 28.10.2026 & Nur Erwachsene und Deutsch; drei Modi; Z-04; Piper nur auf dem Server; Kokoro und KIT-Datensatz geprüft; KIT-Ergebnisse; LoRA-Frage; INDIS-Zeitplan mit den offiziellen Terminen; Datenschutz und KI-VO nach ZB & docs/ und Notion „Architecture“ \\
+Konsistenzprüfung (dieses Dokument) & -- & -- & docs/ und Notion „Docs \& notes“ \\
+README.md (englisch) & Stand Oktober & Zielgruppe, drei Modi, offizielle INDIS-Termine, Z-04 statt 8~s, INDIS-Zeitplan statt Phasen 0 bis 4, KIT-Datensatz geprüft, Regulatorik nach ZB, Farbname „Lagoon“ für \#0DB6D6, Hinweis auf docs/ statt .idea/temp/ & Repository \\
+One Pager (Gestaltung Zhale) & Fassung vom 25.11.2026 & „LIVE“ entfernt; „Eine Stimme, die verstanden wird“; „Für Erwachsene, …“; „Sprechbeeinträchtigung“. Gestaltung, Schrift und Farben unverändert; alte Fassung bleibt als Historie & Notion „Design \& Brand“ \\
+\end{uvtable}
+
+\section{Befunde je Dokument}
+
+Status: \textbf{erledigt} heißt am 07.12.2026 korrigiert (neues Dokument oder Notion-Seite geändert); \textbf{offen} heißt, die zuständige Person muss handeln; \textbf{Historie} heißt, das Dokument bleibt bewusst unverändert. ZB = Zweckbestimmung, AA = Anforderungsanalyse.
+
+\begin{uvtable}{colspec={Q[7mm,l]X[1.15,l]X[2.4,l]X[2,l]X[0.75,l]Q[14mm,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+Nr. & Dokument & Befund & Korrektur & Wer & Status \\
+1 & Zielgruppen\-analyse v1.0 & Z-04 „Echtzeit-Ausgabe mit unter 1,5~s“; ebenso Persona Lena und H2 & Unter 3~s als Ziel, Messung am Prototyp & Jonathan & erledigt (AA v1.1) \\
+2 & Zielgruppen\-analyse v1.0 & Z-06: eine abschaltbare Bestätigung statt drei Modi & Drei Modi; neu Z-20 Stopp-Taste, Z-21 Risikohinweis & Jonathan & erledigt (AA v1.1) \\
+3 & Zielgruppen\-analyse v1.0 & Sprechapraxie fehlt (Abgrenzung, Segment, Persona) & Tabelle 1, Segment A3, Persona Erika, H12 & Jonathan & erledigt (AA v1.1) \\
+4 & Zielgruppen\-analyse v1.0 & Z-12 eigene Stimme als Soll; Persona Sabine & Z-12 „Später“; Sabine angepasst & Jonathan & erledigt (AA v1.1) \\
+5 & Zielgruppen\-analyse v1.0 & Z-16 Telefonie als Kann; Mainstream-Gruppe mit „Telefonat“ & Z-16 gestrichen; Telefonat entfernt & Jonathan & erledigt (AA v1.1) \\
+6 & Zielgruppen\-analyse v1.0 & Z-18 Fortschrittsdaten; Katrin „optional Übungsfeedback“; Segment C „Ergänzung zur Therapie“ & Z-18 gestrichen; kein Therapiewerkzeug & Jonathan & erledigt (AA v1.1) \\
+7 & Zielgruppen\-analyse v1.0 & Z-19 Kinder als Kann & Z-19 „Später“ mit neuer ZB & Jonathan & erledigt (AA v1.1) \\
+8 & Zielgruppen\-analyse v1.0 & „Echtzeit“ im Untertitel, in Z-04, im Lösungsvergleich und in der Positionierung & „in wenigen Sekunden“ & Jonathan & erledigt (AA v1.1) \\
+9 & Zielgruppen\-analyse v1.0 & Aussagen der ZB ohne Anforderung (Online/Offline, Lernen nur mit Freigabe, keine neuen Inhalte, erkennbare Stimme u.\,a.) & Z-22 bis Z-28; Abgleichtabelle & Jonathan & erledigt (AA v1.1) \\
+10 & Zielgruppen\-analyse v1.0 & Standardperson und Annahmen 1 bis 7 der INDIS-Übung fehlen & Tabelle 4; H8 bis H11 & Jonathan & erledigt (AA v1.1) \\
+11 & Zielgruppen\-analyse v1.0 & KIT-Forschungs-App fehlt im Lösungsvergleich & Ergänzt, Quelle [26] & Jonathan & erledigt (AA v1.1) \\
+12 & Zielgruppen\-analyse v1.0 & Interviews waren für Phase 1 geplant; Stand 07.12.2026 ist keins dokumentiert & Alle Hypothesen „offen“; neuen Termin festlegen & Mira & offen \\
+13 & ZB v1.0, Abschnitt 10 & Nennt Segmente Aphasie, Kinder, Eltern und Personas Mia, Günter; diese gab es in v1.0 nie (Vorschlag im Weekly vom 19.11.) & Berichtigt & Jonathan & erledigt (ZB v1.0.1) \\
+14 & ZB v1.0, Abschnitte 3 und 9 & „Bei rechtlicher Betreuung willigt die Betreuung ein“ widerspricht der DSGVO-Notiz (§§~1821, 1825 BGB) & Person willigt selbst ein; Betreuung nur in den genannten Fällen & Jonathan & erledigt (ZB v1.0.1) \\
+15 & ZB v1.0, Abschnitt 8 & „Folgen für den One Pager“ bereits umgesetzt; neue Punkte fehlen & Aktualisiert & Jonathan & erledigt (ZB v1.0.1) \\
+16 & Notion „Zweckbestimmung v1.0“ & Tabelle „Was noch aussteht“ wiederholt Mia und Günter & Zeile berichtigt, v1.0.1 hochgeladen, Seite umbenannt & Jonathan & erledigt \\
+17 & Architektur v2 (PDF) & „German first and English second“; „otherwise atypical speech“ & Nur Deutsch; Erwachsene mit Dysarthrie oder Sprechapraxie & Jonathan & erledigt (v2.1) \\
+18 & Architektur v2 & „Never speaks … without confirmation“ widerspricht Modus 1 & Drei Modi, Modus 2 voreingestellt & Jonathan & erledigt (v2.1) \\
+19 & Architektur v2 & „Ceiling of 8~s is a requirement“ & Z-04 unter 3~s; Perzentil und Obergrenze offen & Jonathan & erledigt (v2.1) \\
+20 & Architektur v2 & Piper online und offline (GPL-Konflikt in der App) & Piper nur auf dem Server & Jonathan & erledigt (v2.1) \\
+21 & Architektur v2 & Prüfpunkte Kokoro, Datensatz, Lizenzen erledigt, aber nicht nachgetragen & Abschnitt 15 mit Status & Jonathan & erledigt (v2.1) \\
+22 & Architektur v2 & Aufnahme „few minutes“ und LoRA pro Person; KIT: 1,4~h, LoRA 15 bis 39\,\% schlechter & Als offene Entscheidung für Phase 2 & Jonathan & erledigt (v2.1) \\
+23 & Architektur v2 & Zeitplan November 2026 bis Juni 2027 überholt & INDIS-Zeitplan & Jonathan & erledigt (v2.1) \\
+24 & Notion „Architecture“ & Phase 4: Tests „mit Erwachsenen und Jugendlichen ab 16“; Streichliste mit eigener Stimme und Englisch; Hinweis „Entscheidung am 24.11.“ veraltet & Ab 18; Streichliste und Hinweis aktualisiert; v2.1 hochgeladen & Jonathan & erledigt \\
+25 & Notion „Compliance and Engineering“ & Medizinprodukt löse nach Art.~6 Abs.~1 „automatisch“ Hochrisiko aus; Klasse I braucht aber keine benannte Stelle & An ZB 9 angeglichen, im Text grau markiert; Hinweis oben auf der Seite & Jonathan (Seite von Ayush) & erledigt \\
+26 & Compliance and Engineering & „No audio plays automatically“ widerspricht Modus 1 & Drei Modi beschrieben; Prüfung vor der Ausgabe gilt für Modus 2 & Jonathan & erledigt \\
+27 & Compliance and Engineering & „German-first, English-second“ & Nur Deutsch & Jonathan & erledigt \\
+28 & Compliance and Engineering & Latenz 1 bis 2,5~s, bis 5~s, Obergrenze 8~s als Ziel & Z-04 unter 3~s; die übrigen Werte als Planungswerte gekennzeichnet & Jonathan & erledigt \\
+29 & Notion „Timeline planing“ & Text bei Ayush „< 1,5~s“ & Sprint-Aufgabe vom Oktober bleibt als Historie; grauer Hinweis auf Z-04 (unter 3~s) ergänzt & Jonathan & erledigt \\
+30 & Timeline (Datenbank) & Zwischenevent 22.–26.02.2027; Team Availability und Architecture nennen 03.03.2027 & Offizieller INDIS-Termin 03.03.2027 (Präsenz) eingetragen, mit Quelle; „Vorbereitung Zwischenevent“ endet jetzt am 02.03.2027 statt am 19.02. & Jonathan & erledigt \\
+31 & Timeline (Datenbank) & Abschlussevent 01.–06.07.2027; Team Availability nennt 28.06.–04.07.2027; beides ohne Quelle & INDIS nennt nur „Juni/Jul 2027“: Timeline zeigt Juni bis Juli mit Hinweis; Team Availability als Platzhalter gekennzeichnet. Tag eintragen, sobald INDIS ihn nennt & Jonathan & erledigt \\
+32 & Timeline (Datenbank) & Phase 1 (bis 27.11.) und Tech-Scoping (bis 30.11.) noch „In progress“; „Legal, DSGVO \& Ethics“ „Not started“, obwohl die DSGVO-Notiz fertig ist & Phase 1 endet laut INDIS mit der Abgabe am 08.12.2026 (Datum angepasst, nach der Session auf Done setzen); Tech-Scoping bleibt „In progress“, weil Stimme und Bewertungsprotokoll offen sind; Legal auf „In progress“ & Jonathan & erledigt \\
+33 & Notion „Recherche Kinder“ & Empfehlung „Kinder bleiben Teil der Zweckbestimmung“, Tests ab 16 & Hinweis „überholt für INDIS“ ergänzt & Jonathan & erledigt \\
+34 & Notion „Datensatz-Prüfung“ & Vergleichstabelle auf Stand ZB v0.3 („Menschen jeden Alters …“); LoRA mit wenigen Minuten; Piper als eigene Stimme & Auf ZB v1.0.1 und Architektur v2.1 aktualisiert & Jonathan & erledigt \\
+35 & Notion „Legal“ & Entwürfe v0.3 bis v0.5 und Legal Checklist ohne Hinweis auf die gültige Fassung; Checklist: „Five people“, „If a medical device: high-risk AI“ & Hinweis auf ZB v1.0.1 und die abweichende KI-VO-Einschätzung ergänzt; Checklist bleibt Historie & Jonathan & erledigt \\
+36 & Notion „Hörtest“ & Bewertungen leer; die für 24.11. geplante Entscheidung ist nicht dokumentiert; Seite steht noch auf To-Do & Entscheidung treffen und eintragen & Jonathan & offen \\
+37 & Questionaire Prep & Aufnahmeaufwand als „15 bis 30 Minuten“ vorgegeben; KIT: großer Sprung erst mit 1,4~h & Als offene Frage mit Auswahl gestellt, Hinweis auf H7; AA v1.1 nachgezogen & Jonathan (Seite von Mira) & erledigt \\
+38 & Questionaire Prep & Ergänzungen aus der INDIS-Übung (Handmotorik, Lesen, Tagesform, Verlauf, Dialekt, Gegenüber) fehlen & Neuer Abschnitt E und Frage 5 in Gruppe 3 & Jonathan & erledigt \\
+39 & One Pager & „LIVE“, „Eine Stimme, die jeder versteht“, „Für alle, deren Sprechen anders klingt“, „Sprachbeeinträchtigung“ & Nach ZB 8 ersetzt, Gestaltung unverändert; neue Datei auf „Design \& Brand“. Optional offen: Zahl der Betroffenen (Zhale) & Jonathan (Datei von Zhale) & erledigt \\
+40 & Status-Folien 25.11. & Platzhalter „[dritten Modus benennen]“; Zielgruppe ohne Sprechapraxie & Bei Wiederverwendung korrigieren & Zhale & Historie \\
+41 & Weekly 19.11. (docs/) & Vorschlag „Zielgruppenanalyse v1.1“ mit Mia, Günter, Kindern als Soll; Latenzvorschlag 2,5~s & Durch Entscheidungen überholt; Tagesordnung bleibt unverändert & -- & Historie \\
+42 & README & 8~s-Obergrenze; „confirmation for every utterance“; Phasen 0 bis 4; Englisch als spätere Option; Datensatz „requires verification“; .idea/temp/ & Aktualisiert & Jonathan & erledigt \\
+43 & README & Farbe \#0DB6D6 „Cyan“ genannt; laut Design \& Brand heißt sie „Lagune“, Cyan ist \#16C4E3 & Berichtigt & Jonathan & erledigt \\
+44 & Notion „Anforderungsanalyse“ & Nur die Word-Datei v1.0, kein Datum & v1.1 hochgeladen, Hinweis und Datum ergänzt & Jonathan & erledigt \\
+53 & Notion „Timeline planing“ & Leitbild: „Echtzeit-Verständigung für Menschen mit Sprachbeeinträchtigungen“ & An ZB v1.0.1 angeglichen (Erwachsene mit Dysarthrie oder Sprechapraxie, Deutsch, Alltagsgespräche) & Jonathan & erledigt \\
+54 & Notion „Timeline planing“ & „Jeden dritten Dienstag“ stimmt nicht (08.12. und 11.05. sind zweite Dienstage, 25.11. ein Mittwoch); Phasenplan: Phase 1 bis 27.11., Zwischenevent „Februar/März“ & Offizielle INDIS-Termine eingetragen; Phase 1 bis 08.12.2026; Zwischenevent 03.03.2027; Abschlussevent „Tag noch nicht veröffentlicht“ & Jonathan & erledigt \\
+55 & Team Availability & 16.03.2027 doppelt eingetragen; Abschlussevent 28.06.–04.07.2027 ohne Quelle & Doppelter Eintrag nach Rücksprache gelöscht (Papierkorb); Abschlussevent als Platzhalter gekennzeichnet & Jonathan & erledigt \\
+56 & Questionaire Prep & Fehlerkorrektur nur mit Option A/B statt der drei Modi; „Echtzeit“ (Gruppen 1 und 2); Stimmkopie ohne Hinweis, dass die eigene Stimme erst nach dem MVP kommt; „sprachliche Beeinträchtigungen“ & Frage zu den drei Modi ergänzt; „Echtzeit“ ersetzt; Hinweis Z-12; „sprechmotorische Beeinträchtigungen“ & Jonathan & erledigt \\
+57 & Architektur v2.1 (neu) & „INDIS final (30.06.2027)“ verwechselt den eigenen Abschlussbericht mit dem Abschlussevent & Abschlussevent Juni/Juli 2027, Abschlussbericht 30.06.2027; offizielle Termine in Abschnitt 13 und im README & Jonathan & erledigt \\
+58 & ZB v1.0.1 (neu), Abschnitt 9 & „Weicht … von der Notion-Seite Compliance and Engineering ab“ gilt nach Nr.~25 nicht mehr & Nachgetragen & Jonathan & erledigt \\
+59 & AA v1.1 (neu) & Phase 1 „bis 27.11.2026“; Leitfaden „wird ergänzt“ & Phase 1 endet mit der Abgabe am 08.12.2026; Ergänzung des Leitfadens als erledigt vermerkt & Jonathan & erledigt \\
+\end{uvtable}
+
+\section{Aufgaben, Kanban Board und Kontakte}
+
+\begin{uvtable}{colspec={Q[7mm,l]X[1.3,l]X[2.6,l]X[0.8,l]Q[14mm,l]},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  row{1}={bg=uvnavy,fg=white,font=\uvtablefont\bfseries}}
+Nr. & Eintrag & Befund und nötige Handlung & Wer & Status \\
+45 & Plan to 25.11 & Stand auf To-Do, Datum vorbei. Erledigt: auf Done gesetzt; Hinweis oben nennt die offenen Punkte je Person und verweist hierher; Inhalt bleibt als Historie & Jonathan & erledigt \\
+46 & Prep Questionaire (29.10.) & Dublette zu „Questionaire Prep“. Erledigt: auf Done gesetzt, als Dublette gekennzeichnet & Jonathan & erledigt \\
+47 & Individual Research \& Tasks & Alle Punkte abgehakt. Erledigt: auf Done gesetzt; offener WordPress-Blog vermerkt & Jonathan & erledigt \\
+48 & Emails & Leere Seite auf To-Do. Füllen oder löschen; Inhalte werden nicht erfunden & Jonathan & offen \\
+49 & Workshop „6 Bedürfnisse“ & Zwei fast gleiche Seiten. Erledigt: Zeile „Teilnehmende“ in die Seite mit Status und Datum übernommen, die zweite Seite nach Rücksprache gelöscht (Papierkorb) & Jonathan & erledigt \\
+50 & Meeting Notes 03.12.26 & Aufklappbereich ohne Inhalt. Nachtragen oder löschen; Inhalte werden nicht erfunden & Team & offen \\
+51 & Contact list: KIT & Entscheidung vom 19.11.: KIT anschreiben; Status weiter „Not contacted“. Wer schreibt, im Weekly festlegen & Team & offen \\
+52 & Contact list & „Ayush Contacts“ doppelt, beide leer. Erledigt: zweiter Eintrag nach Rücksprache gelöscht (Papierkorb) & Jonathan & erledigt \\
+\end{uvtable}
+
+\section{Offene Entscheidungen für den 08.12.2026}
+
+Diese Punkte stehen gleichlautend in der Anforderungsanalyse v1.1 (Abschnitt 12) und in der Architektur v2.1:
+\begin{enumerate}
+\item Neuen Termin für die Interviews festlegen (Mira).
+\item Deutsche Stimme und Offline-Stimme entscheiden (Jonathan).
+\item Bewertungsprotokoll und Risikonotiz zur KI-Verordnung fertigstellen (Jonathan, geplant bis 08.12.2026).
+\item Rechtsberatung buchen; Stand 07.12.2026 ist sie in Notion nicht als gebucht vermerkt (Zhale).
+\item Werte für das 95.~Perzentil und den Offline-Modus nach den ersten Messungen festlegen (Team).
+\item LoRA oder volles Feintuning und zumutbarer Aufnahmeaufwand (Jonathan, Phase 2).
+\item Ethikvotum für die Nutzertests bis Januar 2027 beantragen (Mira und Jonathan).
+\item Den Tag des Abschlussevents in Timeline und Team Availability eintragen, sobald INDIS ihn nennt (Team).
+\end{enumerate}
+
+\section{Bewusst nicht geändert}
+
+\begin{itemize}
+\item \textbf{Historie:} Status-Folien vom 25.11.2026, Weekly vom 19.11.2026, Legal Checklist (Joshua, 22.10.2026), Architektur v1 und v2, Zweckbestimmung v1.0, Zielgruppenanalyse v1.0, die alte Fassung des One Pagers und die Texte vergangener Pläne (Plan to 25.11, Sprint-1-Aufgaben in Timeline planing, Workshop-Notizen). Dort stehen nur Hinweise, der ursprüngliche Text ist unverändert.
+\item \textbf{Dubletten:} Nur die drei leeren bzw. inhaltsgleichen Einträge wurden nach Rücksprache gelöscht (Workshop „6 Bedürfnisse“, zweites „Ayush Contacts“, zweiter 16.03.2027 in Team Availability); sie liegen 30 Tage im Notion-Papierkorb. „Prep Questionaire“ bleibt als Historie.
+\item \textbf{Leere Seiten:} „Emails“ und „Meeting Notes 03.12.26“; Inhalte werden nicht erfunden.
+\item \textbf{Teamentscheidungen:} Interviews, deutsche Stimme, KIT-Kontakt, Rechtsberatung (Abschnitt 5).
+\end{itemize}
+
+\end{document}
