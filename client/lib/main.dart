@@ -9,6 +9,10 @@ import 'theme/app_theme.dart';
 import 'ui/home_shell.dart';
 
 void main() {
+  // Enable the semantics tree on request (screen readers, browser tests).
+  if (Uri.base.queryParameters['semantics'] == 'true') {
+    WidgetsBinding.instance.ensureSemantics();
+  }
   // In-memory store here; the SQLCipher-backed store lands with the
   // platform phase (encrypted DB, key in secure storage).
   final store = InMemoryLocalStore();
