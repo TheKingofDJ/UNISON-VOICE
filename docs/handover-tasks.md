@@ -9,7 +9,7 @@ report. Commit per feature with short imperative messages, no AI attribution.
 1. **Notion is read-only.** Never write, edit, comment or create anything in Notion.
 2. **Never commit**: audio, models/weights, secrets (`.env`, keys), participant or
    consent data, Notion-copied documents (`docs/*.pdf`, `docs/compliance.md`,
-   `docs/docker-check.md`, `docs/handover-tasks.md`, `brand/`), generated
+   `docs/docker-check.md`, `docs/handover-tasks.md`), generated
    intermediates. `.gitignore` enforces this — do not `git add -f`.
 3. **Commit after each feature**, short imperative message, no AI attribution lines.
 4. **TDD**: failing test first, then minimal code, then green.
