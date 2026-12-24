@@ -29,11 +29,14 @@ class _StubRouter implements ServiceRouterProtocol {
   Future<RoutedUtterance> completeUtterance({required bool cloudConsent}) async {
     return RoutedUtterance(
       result: const TranscriptResult(
-        raw: 'r', normalized: 'R.', candidates: ['R.'], confidence: 0.9, prefetchedWav: null,
+        raw: 'r', normalized: 'R.', candidates: ['R.'], confidence: 0.9,
       ),
       source: UtteranceSource.cloud,
     );
   }
+
+  @override
+  Future<Uint8List?> synthesize(String text) async => null;
 
   @override
   int get shadowBufferLength => 0;
@@ -90,10 +93,10 @@ void main() {
     await tester.pumpWidget(wrap(Builder(builder: (context) {
       return ResultScreen(
         result: const TranscriptResult(
-          raw: 'r', normalized: 'R.', candidates: ['R.'], confidence: 0.9, prefetchedWav: null,
+          raw: 'r', normalized: 'R.', candidates: ['R.'], confidence: 0.9,
         ),
         mode: OutputMode.review,
-        onSpeak: (_, __) async {},
+        onSpeak: (_) async {},
         onCancel: () {},
         onBack: () {},
       );

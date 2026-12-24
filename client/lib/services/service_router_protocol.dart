@@ -10,5 +10,6 @@ abstract interface class ServiceRouterProtocol {
   Future<void> startSession({required bool cloudConsent});
   void recordFrame(Uint8List pcm);
   Future<RoutedUtterance> completeUtterance({required bool cloudConsent});
+  Future<Uint8List?> synthesize(String text);
   int get shadowBufferLength;
 }

@@ -169,19 +169,12 @@ async def translate_ws(ws: WebSocket, settings: Settings, services: Services) ->
                     )
                     t_llm = int((time.perf_counter() - t1) * 1000)
 
-                    # Speculative TTS pre-fetch of candidate 1 (v3); never auto-played.
-                    t2 = time.perf_counter()
-                    prefetch_wav = b""
-                    if services.tts.ready and norm_result.normalized_text:
-                        prefetch_wav = await asyncio.to_thread(
-                            services.tts.synthesize_wav, norm_result.normalized_text
-                        )
-                    t_tts = int((time.perf_counter() - t2) * 1000)
-
                     logger.info(
-                        "utterance_processed session=%s asr_ms=%d llm_ms=%d tts_ms=%d conf=%.3f",
-                        session_id, t_asr, t_llm, t_tts, asr_result.mean_confidence,
+                        "utterance_processed session=%s asr_ms=%d llm_ms=%d conf=%.3f",
+                        session_id, t_asr, t_llm, asr_result.mean_confidence,
                     )
+                    # v2.1 flow: no audio until the user confirms; the client
+                    # requests synthesis explicitly via the synthesize message.
                     await ws.send_json(
                         {
                             "type": "transcript_result",
@@ -189,12 +182,9 @@ async def translate_ws(ws: WebSocket, settings: Settings, services: Services) ->
                             "normalized": norm_result.normalized_text,
                             "candidates": norm_result.candidates,
                             "confidence": asr_result.mean_confidence,
-                            "has_prefetched_audio": bool(prefetch_wav),
-                            "latency_ms": {"asr": t_asr, "llm": t_llm, "tts": t_tts},
+                            "latency_ms": {"asr": t_asr, "llm": t_llm},
                         }
                     )
-                    if prefetch_wav:
-                        await ws.send_bytes(prefetch_wav)
 
                 elif msg_type == "synthesize":
                     if not consent_verified:

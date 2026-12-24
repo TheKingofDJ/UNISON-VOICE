@@ -41,7 +41,25 @@ class ServiceRouter implements ServiceRouterProtocol {
   final List<Uint8List> _shadow = [];
   bool _cloudActive = false;
 
+  // v2.1 §16: the offline-cutover timeout is measured against real server
+  // response times, not fixed. Before any measurement we stay generous.
+  static const _defaultAckTimeout = Duration(seconds: 10);
+  final List<Duration> _cloudLatencies = [];
+
+  /// Current ACK guard: clamp(3 × median cloud latency, 2 s, 10 s).
+  Duration get ackTimeout {
+    if (_cloudLatencies.isEmpty) return _defaultAckTimeout;
+    final sorted = List.of(_cloudLatencies)..sort((a, b) => a.compareTo(b));
+    final median = sorted[sorted.length ~/ 2];
+    final scaled = median * 3;
+    if (scaled < const Duration(seconds: 2)) return const Duration(seconds: 2);
+    if (scaled > const Duration(seconds: 10)) return const Duration(seconds: 10);
+    return scaled;
+  }
+
   int get shadowBufferLength => _shadow.length;
+
+  SpeechTranslationService? _active;
 
   /// Records one frame into the shadow buffer and forwards it to the active
   /// engine when streaming.
@@ -56,6 +74,7 @@ class ServiceRouter implements ServiceRouterProtocol {
   Future<void> startSession({required bool cloudConsent}) async {
     final online = cloudConsent && await _connectivity.isOnline();
     final selected = online ? _cloud : _offline;
+    _active = selected;
     await selected.start(_configFor(selected));
   }
 
@@ -69,10 +88,12 @@ class ServiceRouter implements ServiceRouterProtocol {
     final online = cloudConsent && await _connectivity.isOnline();
     if (online) {
       _cloudActive = true;
+      final startedAt = DateTime.now();
       try {
         final result = await _cloud
             .finishUtterance()
-            .timeout(_ackTimeout, onTimeout: () => throw TimeoutException('cloud ack'));
+            .timeout(ackTimeout, onTimeout: () => throw TimeoutException('cloud ack'));
+        _cloudLatencies.add(DateTime.now().difference(startedAt));
         _shadow.clear();
         _cloudActive = false;
         return RoutedUtterance(result: result, source: UtteranceSource.cloud);
@@ -83,6 +104,12 @@ class ServiceRouter implements ServiceRouterProtocol {
     }
     final offlineResult = await _runOffline();
     return RoutedUtterance(result: offlineResult, source: UtteranceSource.offlineFallback);
+  }
+
+  /// Synthesis of a confirmed candidate via the active engine (v2.1 round trip).
+  Future<Uint8List?> synthesize(String text) async {
+    final service = _active ?? _offline;
+    return service.synthesize(text);
   }
 
   Future<TranscriptResult> _runOffline() async {

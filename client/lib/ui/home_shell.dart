@@ -160,7 +160,9 @@ class _HomeShellState extends State<HomeShell> {
         builder: (_) => ResultScreen(
           result: result,
           mode: mode,
-          onSpeak: (text, wav) async {
+          onSpeak: (text) async {
+            // v2.1 round trip: synthesize only after the user confirmed.
+            await controller.synthesize(text);
             // Playback integration lands with the platform audio phase.
           },
           onCancel: () => Navigator.of(context).pop(),

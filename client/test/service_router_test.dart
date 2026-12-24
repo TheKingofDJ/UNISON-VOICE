@@ -27,7 +27,6 @@ class _FakeService implements SpeechTranslationService {
       normalized: 'Roh.',
       candidates: ['Roh.'],
       confidence: 0.9,
-      prefetchedWav: null,
     );
   }
 
@@ -121,4 +120,75 @@ void main() {
     // Shadow buffer cleared after success.
     expect(router.shadowBufferLength, 0);
   });
+  test('ack timeout starts generous before any measurement', () {
+    final router = ServiceRouter(
+      cloud: _TimedService(Duration.zero),
+      offline: _TimedService(Duration.zero),
+      connectivity: _FakeConnectivity(true),
+      ackTimeout: const Duration(milliseconds: 1200),
+    );
+    expect(router.ackTimeout, const Duration(seconds: 10),
+        reason: 'v2.1: no fixed 1200 ms; measure instead');
+  });
+
+  test('ack timeout scales with measured median, clamped 2s..10s', () async {
+    final router = ServiceRouter(
+      cloud: _TimedService(const Duration(milliseconds: 300)),
+      offline: _TimedService(Duration.zero),
+      connectivity: _FakeConnectivity(true),
+      ackTimeout: const Duration(milliseconds: 1200),
+    );
+    await router.startSession(cloudConsent: true);
+    await router.completeUtterance(cloudConsent: true); // records ~300 ms
+    // 3 x ~300 ms = ~900 ms -> clamped to the 2 s floor.
+    expect(router.ackTimeout, const Duration(seconds: 2));
+  });
+  test('ack timeout starts generous before any measurement', () {
+    final router = ServiceRouter(
+      cloud: _TimedService(Duration.zero),
+      offline: _TimedService(Duration.zero),
+      connectivity: _FakeConnectivity(true),
+      ackTimeout: const Duration(milliseconds: 1200),
+    );
+    expect(router.ackTimeout, const Duration(seconds: 10),
+        reason: 'v2.1: no fixed 1200 ms; measure instead');
+  });
+
+  test('ack timeout scales with measured median, clamped 2s..10s', () async {
+    final router = ServiceRouter(
+      cloud: _TimedService(const Duration(milliseconds: 300)),
+      offline: _TimedService(Duration.zero),
+      connectivity: _FakeConnectivity(true),
+      ackTimeout: const Duration(milliseconds: 1200),
+    );
+    await router.startSession(cloudConsent: true);
+    await router.completeUtterance(cloudConsent: true); // records ~300 ms
+    // 3 x ~300 ms = ~900 ms -> clamped to the 2 s floor.
+    expect(router.ackTimeout, const Duration(seconds: 2));
+  });
+
+}
+
+class _TimedService implements SpeechTranslationService {
+  _TimedService(this.delay);
+  final Duration delay;
+  int started = 0;
+
+  @override
+  Future<void> start(SessionConfig cfg) async => started++;
+
+  @override
+  void addFrame(Uint8List pcm) {}
+
+  @override
+  Future<TranscriptResult> finishUtterance() async {
+    await Future<void>.delayed(delay);
+    return const TranscriptResult(raw: 'r', normalized: 'R.', candidates: ['R.'], confidence: 0.9);
+  }
+
+  @override
+  Future<Uint8List?> synthesize(String text) async => null;
+
+  @override
+  Future<void> close() async {}
 }

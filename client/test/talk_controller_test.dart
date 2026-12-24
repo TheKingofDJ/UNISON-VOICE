@@ -28,7 +28,7 @@ class _StubRouter implements ServiceRouterProtocol {
       await Future<void>.delayed(const Duration(milliseconds: 120));
       return RoutedUtterance(
         result: const TranscriptResult(
-          raw: 'r', normalized: 'R.', candidates: ['R.'], confidence: 0.6, prefetchedWav: null,
+          raw: 'r', normalized: 'R.', candidates: ['R.'], confidence: 0.6,
         ),
         source: UtteranceSource.offlineFallback,
       );
@@ -39,11 +39,13 @@ class _StubRouter implements ServiceRouterProtocol {
         normalized: 'Ich bin roh.',
         candidates: ['Ich bin roh.', 'A', 'B'],
         confidence: 0.9,
-        prefetchedWav: null,
       ),
       source: UtteranceSource.cloud,
     );
   }
+
+  @override
+  Future<Uint8List?> synthesize(String text) async => null;
 
   @override
   int get shadowBufferLength => 0;

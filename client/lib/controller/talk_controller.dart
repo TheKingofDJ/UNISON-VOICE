@@ -44,7 +44,7 @@ class TalkController extends ChangeNotifierBase {
 
   List<double> get amplitudes => List.unmodifiable(_amplitudes);
   Future<TranscriptResult> get resultFuture =>
-      _pending?.future ?? Future.value(const TranscriptResult(raw: '', normalized: '', candidates: [], confidence: 0, prefetchedWav: null));
+      _pending?.future ?? Future.value(const TranscriptResult(raw: '', normalized: '', candidates: [], confidence: 0));
 
   Future<void> startListening() async {
     if (_state == TalkState.listening) return;
@@ -109,6 +109,9 @@ class TalkController extends ChangeNotifierBase {
     if (index < result.candidates.length) return result.candidates[index];
     return result.normalized;
   }
+
+  /// Synthesizes the confirmed text via the router (v2.1 round trip).
+  Future<Uint8List?> synthesize(String text) => _router.synthesize(text);
 
   void reset() {
     _state = TalkState.idle;

@@ -24,7 +24,6 @@ class TranscriptResult {
     required this.normalized,
     required this.candidates,
     required this.confidence,
-    required this.prefetchedWav,
   });
 
   final String raw;
@@ -32,9 +31,7 @@ class TranscriptResult {
   final List<String> candidates;
   final double confidence;
 
-  /// Pre-fetched candidate-1 WAV held silently in RAM; played only after the
-  /// user confirms (never auto-played, EU AI Act Art. 14).
-  final Uint8List? prefetchedWav;
+
 }
 
 abstract interface class SpeechTranslationService {

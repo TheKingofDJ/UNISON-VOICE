@@ -49,20 +49,15 @@ void main() {
     final service = CloudSpeechTranslationService(socket: socket);
     await service.start(_cfg());
 
-    // Simulate server replies.
-    final wav = Uint8List.fromList([...utf8.encode('RIFF....WAVE'), ...List.filled(16, 0)]);
     Future(() {
-      socket.dataListeners.add((_) {});
       service.handleServerMessage(jsonEncode({
         'type': 'transcript_result',
         'raw': 'ich bin roh',
         'normalized': 'Ich bin roh.',
         'candidates': ['Ich bin roh.', 'A', 'B'],
         'confidence': 0.8,
-        'has_prefetched_audio': true,
-        'latency_ms': {'asr': 1, 'llm': 2, 'tts': 3},
+        'latency_ms': {'asr': 1, 'llm': 2},
       }));
-      service.handleServerBinary(wav);
     });
 
     final result = await service.finishUtterance();
@@ -70,8 +65,6 @@ void main() {
     expect(result.normalized, 'Ich bin roh.');
     expect(result.candidates.length, 3);
     expect(result.confidence, 0.8);
-    expect(result.prefetchedWav, isNotNull);
-    expect(result.prefetchedWav!.sublist(0, 4), utf8.encode('RIFF'));
   });
 
   test('synthesize sends text and returns WAV', () async {

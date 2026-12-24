@@ -94,7 +94,7 @@ class TestHandshake:
 
 
 class TestUtteranceFlow:
-    def test_utterance_end_returns_result_then_prefetched_wav(self):
+    def test_utterance_end_returns_result_without_audio(self):
         with client_ctx() as client:
             with client.websocket_connect("/ws/translate") as ws:
                 ws.send_text(session_start())
@@ -107,10 +107,9 @@ class TestUtteranceFlow:
                 assert result["normalized"]
                 assert 1 <= len(result["candidates"]) <= 3
                 assert 0.0 <= result["confidence"] <= 1.0
-                assert result["has_prefetched_audio"] is True
-                assert set(result["latency_ms"]) == {"asr", "llm", "tts"}
-                wav = ws.receive_bytes()
-                assert wav[:4] == b"RIFF"
+                # v2.1: no audio until the user confirms via synthesize.
+                assert "has_prefetched_audio" not in result
+                assert set(result["latency_ms"]) == {"asr", "llm"}
 
     def test_buffer_cleared_after_utterance(self):
         with client_ctx() as client:
@@ -120,7 +119,6 @@ class TestUtteranceFlow:
                 ws.send_bytes(b"\x00\x01" * 8000)
                 ws.send_text(json.dumps({"type": "utterance_end"}))
                 recv_json(ws)
-                ws.receive_bytes()
                 ws.send_text(json.dumps({"type": "utterance_end"}))
                 assert recv_error_code(ws) == "empty_or_unconsented"
 
@@ -207,7 +205,6 @@ class TestLogging:
                     ws.send_bytes(b"\x00\x01" * 8000)
                     ws.send_text(json.dumps({"type": "utterance_end"}))
                     recv_json(ws)
-                    ws.receive_bytes()
         joined = " ".join(record.getMessage() for record in caplog.records)
         assert "ich bin gestern" not in joined.lower()
         assert "\x00\x01" not in joined

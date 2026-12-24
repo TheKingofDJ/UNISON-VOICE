@@ -53,7 +53,6 @@ class CloudSpeechTranslationService implements SpeechTranslationService {
   final SocketConnection _socket;
   final Uri Function() _serverUri;
   final _resultCompleter = Completer<TranscriptResult>();
-  final _wavCompleter = Completer<Uint8List>();
   final _synthWav = Completer<Uint8List>();
   final _synthEnd = Completer<void>();
   bool _started = false;
@@ -93,7 +92,6 @@ class CloudSpeechTranslationService implements SpeechTranslationService {
           normalized: msg['normalized'] as String,
           candidates: candidates,
           confidence: (msg['confidence'] as num).toDouble(),
-          prefetchedWav: msg['has_prefetched_audio'] == true ? null : null,
         ));
       case 'tts_end':
         if (!_synthEnd.isCompleted) _synthEnd.complete();
@@ -104,9 +102,6 @@ class CloudSpeechTranslationService implements SpeechTranslationService {
   }
 
   void _onBinary(Uint8List bytes) {
-    if (!_wavCompleter.isCompleted) {
-      _wavCompleter.complete(bytes);
-    }
     if (!_synthWav.isCompleted) {
       _synthWav.complete(bytes);
     }
@@ -135,17 +130,8 @@ class CloudSpeechTranslationService implements SpeechTranslationService {
   @override
   Future<TranscriptResult> finishUtterance() async {
     _socket.send(jsonEncode({'type': 'utterance_end'}));
-    final result = await _resultCompleter.future;
-    // Pre-fetched candidate-1 WAV follows the JSON result (v3 speculative TTS).
-    final wav = await _wavCompleter.future
-        .timeout(const Duration(seconds: 2), onTimeout: () => Uint8List(0));
-    return TranscriptResult(
-      raw: result.raw,
-      normalized: result.normalized,
-      candidates: result.candidates,
-      confidence: result.confidence,
-      prefetchedWav: wav.isEmpty ? null : wav,
-    );
+    // v2.1 flow: result only; audio comes via synthesize after confirmation.
+    return _resultCompleter.future;
   }
 
   @override

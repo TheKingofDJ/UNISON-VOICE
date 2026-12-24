@@ -1,0 +1,42 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.0, pytest-9.0.3, pluggy-1.7.0 -- C:\Users\Ayush.Diyundi\AppData\Local\Python\pythoncore-3.14-64\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\Ayush.Diyundi\UNISON-VOICE\server
+plugins: anyio-4.14.0, asyncio-1.3.0, cov-7.1.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 36 items
+
+tests/contracts/test_model_contract.py::test_asr_returns_raw_german_text_and_confidence PASSED
+tests/contracts/test_model_contract.py::test_asr_glossary_must_not_crash PASSED
+tests/contracts/test_model_contract.py::test_normalizer_returns_normalized_plus_max_three_candidates PASSED
+tests/contracts/test_model_contract.py::test_normalizer_rejects_or_handles_untrusted_input PASSED
+tests/contracts/test_model_contract.py::test_tts_returns_wav_with_ai_generated_marker PASSED
+tests/test_fakes.py::TestFakeAsr::test_returns_deterministic_raw_text_for_same_input PASSED
+tests/test_fakes.py::TestFakeAsr::test_different_inputs_select_different_samples PASSED
+tests/test_fakes.py::TestFakeAsr::test_confidence_within_configured_range PASSED
+tests/test_fakes.py::TestFakeAsr::test_latency_injection_delays_response PASSED
+tests/test_fakes.py::TestFakeAsr::test_total_failure_raises_when_fail_rate_is_one PASSED
+tests/test_fakes.py::TestFakeNormalizer::test_returns_normalized_and_exactly_three_candidates PASSED
+tests/test_fakes.py::TestFakeNormalizer::test_deterministic_for_same_input PASSED
+tests/test_fakes.py::TestFakeNormalizer::test_failure_injection PASSED
+tests/test_fakes.py::TestFakeTts::test_ready_and_wav_bytes_with_ai_metadata PASSED
+tests/test_fakes.py::TestFakeTts::test_wav_duration_matches_text_length PASSED
+tests/test_fakes.py::TestServiceFactory::test_fake_backends_selected_by_config PASSED
+tests/test_fakes.py::TestServiceFactory::test_unknown_backend_rejected PASSED
+tests/test_health.py::test_health_reports_ok_and_backend_names PASSED
+tests/test_protocol.py::TestAuth::test_missing_token_closes_4001 PASSED
+tests/test_protocol.py::TestAuth::test_malformed_token_closes_4001 PASSED
+tests/test_protocol.py::TestConsent::test_missing_consent_closes_4003 PASSED
+tests/test_protocol.py::TestConsent::test_binary_frame_before_consent_rejected_and_not_buffered PASSED
+tests/test_protocol.py::TestHandshake::test_valid_session_gets_ready PASSED
+tests/test_protocol.py::TestHandshake::test_oversized_glossary_rejected PASSED
+tests/test_protocol.py::TestHandshake::test_oversized_correction_pairs_rejected PASSED
+tests/test_protocol.py::TestUtteranceFlow::test_utterance_end_returns_result_without_audio PASSED
+tests/test_protocol.py::TestUtteranceFlow::test_buffer_cleared_after_utterance PASSED
+tests/test_protocol.py::TestUtteranceFlow::test_utterance_over_30s_cap_rejected_and_buffer_cleared PASSED
+tests/test_protocol.py::TestUtteranceFlow::test_synthesize_returns_wav_and_tts_end PASSED
+tests/test_protocol.py::TestUtteranceFlow::test_synthesize_text_over_cap_rejected PASSED
+tests/test_protocol.py::TestMalformedInput::test_bad_json_rejected PASSED
+tests/test_protocol.py::TestMalformedInput::test_unknown_message_type_rejected PASSED
+tests/test_protocol.py::TestRateLimit::test_message_flood_closes_4008 PASSED
+tests/test_protocol.py::TestLogging::test_no_transcript_or_audio_in_logs 

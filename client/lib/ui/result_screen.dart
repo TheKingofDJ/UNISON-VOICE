@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -27,7 +26,7 @@ class ResultScreen extends StatefulWidget {
 
   final TranscriptResult result;
   final OutputMode mode;
-  final Future<void> Function(String text, Uint8List? prefetchedWav) onSpeak;
+  final Future<void> Function(String text) onSpeak;
   final VoidCallback onCancel;
   final VoidCallback onBack;
 
@@ -55,7 +54,7 @@ class _ResultScreenState extends State<ResultScreen> {
         ? widget.result.normalized
         : (candidateIndex == 0 ? widget.result.normalized : widget.result.candidates[candidateIndex]);
     setState(() => _speaking = true);
-    await widget.onSpeak(text, widget.result.prefetchedWav);
+    await widget.onSpeak(text);
     if (mounted) setState(() => _speaking = false);
   }
 

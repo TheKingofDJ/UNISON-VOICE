@@ -51,7 +51,6 @@ class OfflineSpeechTranslationService implements SpeechTranslationService {
       normalized: normalized,
       candidates: candidates,
       confidence: candidates.isEmpty ? 0.0 : 0.6,
-      prefetchedWav: null,
     );
   }
 

@@ -40,11 +40,13 @@ class _StubRouter implements ServiceRouterProtocol {
         normalized: 'Ich bin roh.',
         candidates: ['Ich bin roh.', 'Ich bin froh.', 'Ich bin groß.'],
         confidence: 0.85,
-        prefetchedWav: null,
       ),
       source: UtteranceSource.cloud,
     );
   }
+
+  @override
+  Future<Uint8List?> synthesize(String text) async => null;
 
   @override
   int get shadowBufferLength => 0;
@@ -103,10 +105,9 @@ void main() {
         normalized: 'Ich bin roh.',
         candidates: ['Ich bin roh.', 'Ich bin froh.'],
         confidence: 0.85,
-        prefetchedWav: null,
       ),
       mode: OutputMode.review,
-      onSpeak: (_, __) async => speakCalls++,
+      onSpeak: (_) async => speakCalls++,
       onCancel: () {},
       onBack: () {},
     )));
@@ -124,10 +125,10 @@ void main() {
     final playback = Completer<void>(); // playback "in progress"
     await tester.pumpWidget(_wrap(ResultScreen(
       result: const TranscriptResult(
-        raw: 'r', normalized: 'R.', candidates: ['R.'], confidence: 0.9, prefetchedWav: null,
+        raw: 'r', normalized: 'R.', candidates: ['R.'], confidence: 0.9,
       ),
       mode: OutputMode.direct,
-      onSpeak: (_, __) async {
+      onSpeak: (_) async {
         speakCalls++;
         await playback.future;
       },
@@ -142,10 +143,10 @@ void main() {
   testWidgets('Result mode 3: text only, no audio actions', (tester) async {
     await tester.pumpWidget(_wrap(ResultScreen(
       result: const TranscriptResult(
-        raw: 'r', normalized: 'R.', candidates: ['R.'], confidence: 0.9, prefetchedWav: null,
+        raw: 'r', normalized: 'R.', candidates: ['R.'], confidence: 0.9,
       ),
       mode: OutputMode.displayOnly,
-      onSpeak: (_, __) async {},
+      onSpeak: (_) async {},
       onCancel: () {},
       onBack: () {},
     )));
