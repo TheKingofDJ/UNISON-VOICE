@@ -8,10 +8,11 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, WebSocket
 
 from app.config import Settings
 from app.services import Services, build_services
+from app.ws import translate_ws
 
 settings = Settings()
 services: Services | None = None
@@ -51,6 +52,10 @@ def create_app(override_settings: Settings | None = None) -> FastAPI:
             "tts": settings.tts_backend,
             "tts_ready": services.tts.ready if services else False,
         }
+
+    @app.websocket("/ws/translate")
+    async def ws_translate(websocket: WebSocket) -> None:
+        await translate_ws(websocket, settings, get_services())
 
     return app
 
