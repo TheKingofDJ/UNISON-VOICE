@@ -42,6 +42,7 @@ pseudonym*
 docs/*.pdf
 docs/*.extracted.txt
 docs/compliance.md
+docs/Architecture V3*.md
 brand/
 logo.jpg
 
@@ -70,3 +71,9 @@ dist/
 .flutter-plugins*
 *.iml
 coverage/
+
+# Brand assets are Notion copies; supplied locally, never committed
+client/assets/brand/
+
+# Generated mockup screenshots (local review artifacts)
+client/mockups/
