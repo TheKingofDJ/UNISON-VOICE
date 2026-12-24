@@ -228,4 +228,45 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get continueLabel => 'Weiter';
+
+  @override
+  String get consentAllowed => 'Erlaubt';
+
+  @override
+  String get consentNotAllowed => 'Nicht erlaubt';
+
+  @override
+  String get skip => 'Später — nur offline nutzen';
+
+  @override
+  String get offlineOnlyHint =>
+      'Beide Schalter aus = Offline-Modus. Du kannst so starten.';
+
+  @override
+  String get idleHint => 'Tippe und halte, um zu sprechen';
+
+  @override
+  String get heardLabel => 'Ich habe gehört:';
+
+  @override
+  String get retry => 'Erneut versuchen';
+
+  @override
+  String get confidenceValue => 'Sicherheit';
+
+  @override
+  String get outputSection => 'AUSGABE';
+
+  @override
+  String get controlSection => 'BEDIENUNG';
+
+  @override
+  String get languageValue => 'Deutsch ▾';
+
+  @override
+  String get consentStateActive =>
+      'Aktuell erlaubt: Cloud-Verarbeitung, Speichern';
+
+  @override
+  String get myData => 'Meine Daten ansehen, exportieren, löschen';
 }

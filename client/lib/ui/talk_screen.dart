@@ -1,17 +1,17 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 
 import '../controller/talk_controller.dart';
 import '../l10n/app_localizations.dart';
+import '../theme/app_theme.dart';
 import '../theme/brand.dart';
 import '../theme/motion.dart';
 import 'brand_app_bar.dart';
 import 'waveform.dart';
 
-/// Talk screen: hold-to-talk, live waveform (signature motion), processing,
-/// error and offline states, quick phrases fallback (Z-14).
-/// Motion per the approved plan: token-based, calm, nothing delays actions.
+/// Talk screen — calm conversation layout (approved mockup, 24.12.2026):
+/// the brand wave sits BEHIND the centred conversation; a large Petrol mic is
+/// fixed at the bottom; "Ich habe gehört" appears only when speech was
+/// detected; every state also has a text label. No back button on Talk.
 class TalkScreen extends StatefulWidget {
   const TalkScreen({required this.controller, required this.onResult, super.key});
 
@@ -46,7 +46,6 @@ class _TalkScreenState extends State<TalkScreen> with SingleTickerProviderStateM
     if (!mounted) return;
     final state = widget.controller.state;
     if (state == TalkState.error && _lastState != TalkState.error) {
-      // Error shake runs only when motion is allowed.
       if (!(MediaQuery.maybeDisableAnimationsOf(context) ?? false)) {
         _shake.forward(from: 0);
       }
@@ -78,128 +77,164 @@ class _TalkScreenState extends State<TalkScreen> with SingleTickerProviderStateM
       TalkState.idle => WaveformMode.idle,
     };
 
-    final body = Column(
-      children: [
-        // Offline badge slides down (220 ms; instant with reduce-motion).
-        AnimatedSlide(
-          duration: reduceMotion ? Duration.zero : Motion.state,
-          curve: Motion.curve,
-          offset: controller.isOffline ? const Offset(0, 0) : const Offset(0, -1.6),
-          child: controller.isOffline ? _OfflineBadge(label: l10n.offlineBadge) : const SizedBox.shrink(),
-        ),
-        Expanded(
-          child: Center(
-            child: AnimatedSwitcher(
+    final statusText = switch (controller.state) {
+      TalkState.idle => l10n.idleHint,
+      TalkState.listening => l10n.listening,
+      TalkState.processing || TalkState.result => l10n.processing,
+      TalkState.error => l10n.errorState,
+    };
+
+    final body = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: Column(
+          children: [
+            // Offline badge: distinct state, text + colour (Z-26).
+            AnimatedSlide(
               duration: reduceMotion ? Duration.zero : Motion.state,
-              child: switch (controller.state) {
-                TalkState.error => _ErrorPanel(key: const ValueKey('error'), label: l10n.errorState, onRetry: controller.reset),
-                _ => _WaveformPanel(
-                    key: ValueKey(controller.state),
-                    waveform: Waveform(
+              curve: Motion.curve,
+              offset: controller.isOffline ? const Offset(0, 0) : const Offset(0, -1.8),
+              child: controller.isOffline
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: _Pill(
+                        background: Brand.nachtblau,
+                        child: Text(
+                          l10n.offlineBadge,
+                          style: const TextStyle(color: Brand.weiss, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            // Error banner replaces the conversation area (distinct state).
+            if (controller.state == TalkState.error)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                child: _ErrorBanner(label: l10n.errorState, onRetry: controller.reset),
+              ),
+            // Conversation area: wave behind, text on white pills.
+            Expanded(
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Positioned.fill(
+                    child: Waveform(
                       mode: waveformMode,
                       amplitudes: controller.amplitudes,
                       reduceMotion: reduceMotion,
+                      color: Brand.ozean,
                     ),
-                    label: switch (controller.state) {
-                      TalkState.listening => l10n.listening,
-                      TalkState.processing || TalkState.result => l10n.processing,
-                      _ => '',
-                    },
                   ),
-              },
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const SizedBox(height: 90),
+                      AnimatedSwitcher(
+                        duration: reduceMotion ? Duration.zero : Motion.quick,
+                        child: Column(
+                          key: ValueKey(controller.state),
+                          children: [
+                            _Pill(
+                              child: Text(
+                                statusText,
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      color: controller.state == TalkState.error
+                                          ? Theme.of(context).colorScheme.error
+                                          : Brand.petrol,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
+            // Fixed bottom action zone: large central mic + quick phrases.
+            _TalkButton(
+              label: l10n.holdToTalk,
+              stopLabel: l10n.stop,
+              listening: controller.state == TalkState.listening,
+              busy: controller.state == TalkState.processing || controller.state == TalkState.result,
+              reduceMotion: reduceMotion,
+              onStart: controller.state == TalkState.idle || controller.state == TalkState.error
+                  ? controller.startListening
+                  : null,
+              onStop: controller.state == TalkState.listening ? controller.stopListening : null,
+            ),
+            const SizedBox(height: 12),
+            const _QuickPhrasesRow(),
+            const SizedBox(height: 20),
+          ],
         ),
-        const _QuickPhrasesRow(),
-        const SizedBox(height: 12),
-        // Error shake wraps the button area; the button itself stays usable.
-        AnimatedBuilder(
-          animation: _shake,
-          builder: (context, child) {
-            final t = Curves.easeInOut.transform(_shake.value);
-            final dx = _shake.isAnimating ? 10 * (1 - t) * sin(t * 2 * pi * 2) : 0.0;
-            return Transform.translate(offset: Offset(dx, 0), child: child);
-          },
-          child: _TalkButton(
-            label: l10n.holdToTalk,
-            listening: controller.state == TalkState.listening,
-            busy: controller.state == TalkState.processing || controller.state == TalkState.result,
-            reduceMotion: reduceMotion,
-            onStart: controller.state == TalkState.idle ? controller.startListening : null,
-            onStop: controller.state == TalkState.listening ? controller.stopListening : null,
-          ),
-        ),
-        const SizedBox(height: 24),
-      ],
+      ),
     );
 
     return Scaffold(
-      appBar: BrandAppBar(title: l10n.talkTitle),
+      appBar: BrandAppBar(title: l10n.talkTitle, showBack: false),
       body: SafeArea(child: body),
     );
   }
 }
 
-class _OfflineBadge extends StatelessWidget {
-  const _OfflineBadge({required this.label});
-  final String label;
+/// White pill that keeps text readable over the wave.
+class _Pill extends StatelessWidget {
+  const _Pill({required this.child, super.key, this.background = Brand.weiss});
+  final Widget child;
+  final Color background;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: Brand.nachtblau,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Text(label, style: const TextStyle(color: Brand.weiss)),
-    );
-  }
-}
-
-class _WaveformPanel extends StatelessWidget {
-  const _WaveformPanel({required this.waveform, required this.label, super.key});
-  final Waveform waveform;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        waveform,
-        const SizedBox(height: 12),
-        AnimatedSwitcher(
-          duration: Motion.quick,
-          child: Text(
-            label,
-            key: ValueKey(label),
-            style: Theme.of(context).textTheme.bodyLarge,
+        color: background,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(
+            color: Brand.tiefsee.withValues(alpha: 0.08),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
           ),
-        ),
-      ],
+        ],
+      ),
+      child: child,
     );
   }
 }
 
-class _ErrorPanel extends StatelessWidget {
-  const _ErrorPanel({required this.label, required this.onRetry, super.key});
+class _ErrorBanner extends StatelessWidget {
+  const _ErrorBanner({required this.label, required this.onRetry});
   final String label;
   final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
-        const SizedBox(height: 12),
-        Text(label, style: Theme.of(context).textTheme.bodyLarge, textAlign: TextAlign.center),
-        const SizedBox(height: 16),
-        OutlinedButton(onPressed: onRetry, child: Text(l10n.cancel)),
-      ],
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFBEDEC),
+        border: Border.all(color: Theme.of(context).colorScheme.error, width: 1.5),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error),
+          const SizedBox(width: 8),
+          Expanded(child: Text(label, style: Theme.of(context).textTheme.bodySmall)),
+          TextButton(
+            onPressed: onRetry,
+            child: Text(
+              AppLocalizations.of(context)!.retry,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -211,18 +246,24 @@ class _QuickPhrasesRow extends StatelessWidget {
   Widget build(BuildContext context) {
     // Z-14 fallback: saved phrases as one-tap chips.
     const fallback = ['Ja', 'Nein', 'Danke'];
-    return SizedBox(
-      height: 72,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: fallback.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, index) => OutlinedButton(
-          onPressed: () {},
-          child: Text(fallback[index]),
-        ),
-      ),
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (final phrase in fallback) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            child: OutlinedButton(
+              onPressed: () {},
+              style: OutlinedButton.styleFrom(
+                backgroundColor: Brand.eis,
+                side: BorderSide.none,
+                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+              ),
+              child: Text(phrase),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -230,6 +271,7 @@ class _QuickPhrasesRow extends StatelessWidget {
 class _TalkButton extends StatefulWidget {
   const _TalkButton({
     required this.label,
+    required this.stopLabel,
     required this.listening,
     required this.busy,
     required this.reduceMotion,
@@ -238,6 +280,7 @@ class _TalkButton extends StatefulWidget {
   });
 
   final String label;
+  final String stopLabel;
   final bool listening;
   final bool busy;
   final bool reduceMotion;
@@ -253,48 +296,57 @@ class _TalkButtonState extends State<_TalkButton> {
 
   @override
   Widget build(BuildContext context) {
-    // Hold-to-talk: press-and-hold or tap-to-start/tap-to-stop (Z-27).
-    // Press feedback scales to 0.97 (120 ms); never delays any action.
-    final color = widget.listening ? Theme.of(context).colorScheme.error : null;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32),
-      child: GestureDetector(
-        onLongPressStart: widget.onStart == null || widget.busy ? null : (_) => widget.onStart!(),
-        onLongPressEnd: widget.onStop == null || widget.busy ? null : (_) => widget.onStop!(),
-        onTapDown: widget.busy ? null : (_) => setState(() => _pressed = true),
-        onTapUp: (_) => setState(() => _pressed = false),
-        onTapCancel: () => setState(() => _pressed = false),
-        child: AnimatedScale(
-          scale: _pressed && !widget.reduceMotion ? 0.97 : 1.0,
-          duration: widget.reduceMotion ? Duration.zero : Motion.quick,
-          child: AnimatedContainer(
-            duration: widget.reduceMotion ? Duration.zero : Motion.state,
-            decoration: BoxDecoration(
-              color: widget.listening
-                  ? Theme.of(context).colorScheme.error
-                  : Theme.of(context).colorScheme.primary,
-              borderRadius: BorderRadius.circular(32),
-            ),
-            child: SizedBox(
-              width: double.infinity,
-              height: 96,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.transparent,
-                  disabledBackgroundColor: Colors.transparent,
-                  foregroundColor: Colors.white,
+    // Large central mic (96 dp), Petrol with white icon. Press feedback scales
+    // to 0.97 (120 ms); never delays Start/Stop (Z-20, Z-27).
+    return Column(
+      children: [
+        const SizedBox(height: 8),
+        GestureDetector(
+          onLongPressStart: widget.onStart == null || widget.busy ? null : (_) => widget.onStart!(),
+          onLongPressEnd: widget.onStop == null || widget.busy ? null : (_) => widget.onStop!(),
+          onTapDown: widget.busy ? null : (_) => setState(() => _pressed = true),
+          onTapUp: (_) => setState(() => _pressed = false),
+          onTapCancel: () => setState(() => _pressed = false),
+          child: AnimatedScale(
+            scale: _pressed && !widget.reduceMotion ? 0.97 : 1.0,
+            duration: widget.reduceMotion ? Duration.zero : Motion.quick,
+            child: Semantics(
+              button: true,
+              label: widget.listening ? widget.stopLabel : widget.label,
+              child: SizedBox(
+                width: 96,
+                height: 96,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: widget.listening
+                        ? Theme.of(context).colorScheme.error
+                        : Brand.petrol,
+                    disabledBackgroundColor: widget.listening
+                        ? Theme.of(context).colorScheme.error
+                        : Brand.petrol.withValues(alpha: 0.45),
+                    shape: const CircleBorder(),
+                    padding: EdgeInsets.zero,
+                  ),
+                  onPressed: widget.busy
+                      ? null
+                      : (widget.listening ? widget.onStop : () async => widget.onStart?.call()),
+                  child: Icon(
+                    widget.listening ? Icons.stop : Icons.mic,
+                    size: 40,
+                    color: Brand.weiss,
+                  ),
                 ),
-                icon: Icon(widget.listening ? Icons.stop : Icons.mic, size: 36),
-                label: Text(
-                  widget.listening ? AppLocalizations.of(context)!.stop : widget.label,
-                  style: const TextStyle(fontSize: 20),
-                ),
-                onPressed: widget.busy ? null : (widget.listening ? widget.onStop : () async => widget.onStart?.call()),
               ),
             ),
           ),
         ),
-      ),
+        const SizedBox(height: 10),
+        if (!widget.busy)
+          Text(
+            widget.listening ? widget.stopLabel : widget.label,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 15),
+          ),
+      ],
     );
   }
 }

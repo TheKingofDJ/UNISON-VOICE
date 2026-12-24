@@ -69,5 +69,18 @@
   "navGlossary": "Wörter",
   "navSettings": "Einstellungen",
   "outputModeExplainer": "Modus 1 spricht sofort. Dabei kann ein falscher Satz ausgegeben werden, bevor du ihn siehst. Modus 2 zeigt dir den Satz zuerst. Modus 3 zeigt nur Text.",
-  "continueLabel": "Weiter"
+  "continueLabel": "Weiter",
+  "consentAllowed": "Erlaubt",
+  "consentNotAllowed": "Nicht erlaubt",
+  "skip": "Später — nur offline nutzen",
+  "offlineOnlyHint": "Beide Schalter aus = Offline-Modus. Du kannst so starten.",
+  "idleHint": "Tippe und halte, um zu sprechen",
+  "heardLabel": "Ich habe gehört:",
+  "retry": "Erneut versuchen",
+  "confidenceValue": "Sicherheit",
+  "outputSection": "AUSGABE",
+  "controlSection": "BEDIENUNG",
+  "languageValue": "Deutsch ▾",
+  "consentStateActive": "Aktuell erlaubt: Cloud-Verarbeitung, Speichern",
+  "myData": "Meine Daten ansehen, exportieren, löschen"
 }

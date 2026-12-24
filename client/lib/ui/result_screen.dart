@@ -4,16 +4,17 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/speech_translation_service.dart';
+import '../theme/app_theme.dart';
+import '../theme/brand.dart';
 import '../theme/motion.dart';
 import 'brand_app_bar.dart';
 
-/// Output modes (Z-06):
-/// 1. Direct — plays at once, always-visible Stop (Z-20).
-/// 2. Review (default) — no audio before the user taps Speak.
-/// 3. Display only — large text, no sound.
-/// Motion: normalized sentence first (hero), candidates stagger in (40 ms),
-/// confidence bar fills (300 ms). Reduce-motion: everything at once.
-/// The pre-fetched WAV is held silently in RAM; Cancel discards it unplayed.
+/// Result screen (approved mockup, 24.12.2026): raw transcript small, the
+/// normalized suggestion as hero, a confidence bar, up to three alternative
+/// rows with radio dots, Speak (Petrol) + Cancel. Modes 1/2/3 per Z-06:
+/// mode 2 shows no audio before Speak; mode 1 plays at once with Stop;
+/// mode 3 is text only. Motion: hero first, alternatives stagger, reduce-motion
+/// shows everything at once.
 class ResultScreen extends StatefulWidget {
   const ResultScreen({
     required this.result,
@@ -39,6 +40,7 @@ enum OutputMode { direct, review, displayOnly }
 class _ResultScreenState extends State<ResultScreen> {
   bool _speaking = false;
   bool _reduceMotion = false;
+  int _selectedCandidate = 0;
 
   @override
   void initState() {
@@ -50,9 +52,8 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 
   Future<void> _speak(int candidateIndex) async {
-    final text = widget.mode == OutputMode.direct
-        ? widget.result.normalized
-        : (candidateIndex == 0 ? widget.result.normalized : widget.result.candidates[candidateIndex]);
+    final result = widget.result;
+    final text = candidateIndex == 0 ? result.normalized : result.candidates[candidateIndex];
     setState(() => _speaking = true);
     await widget.onSpeak(text);
     if (mounted) setState(() => _speaking = false);
@@ -64,112 +65,154 @@ class _ResultScreenState extends State<ResultScreen> {
     final result = widget.result;
     _reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? _reduceMotion;
 
-    return Scaffold(
-      appBar: BrandAppBar(
-        title: l10n.resultTitle,
-        actions: [BackButton(onPressed: widget.onBack)],
-      ),
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(l10n.rawTranscriptLabel, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Brand.petrol)),
+        Text(result.raw, style: Theme.of(context).textTheme.bodyMedium),
+        const SizedBox(height: 16),
+        Text(l10n.normalizedLabel, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Brand.petrol)),
+        // Mode 3: large display text. Hero appears first.
+        Text(
+          result.normalized,
+          style: widget.mode == OutputMode.displayOnly
+              ? Theme.of(context).textTheme.displayMedium
+              : Theme.of(context).textTheme.headlineMedium,
+        ),
+        const SizedBox(height: 10),
+        Row(
           children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l10n.rawTranscriptLabel, style: Theme.of(context).textTheme.bodySmall),
-                  Text(result.raw, style: Theme.of(context).textTheme.bodyMedium),
-                  const SizedBox(height: 16),
-                  Text(l10n.normalizedLabel, style: Theme.of(context).textTheme.bodySmall),
-                  // Mode 3: large display text. Hero: appears first.
-                  Text(
-                    result.normalized,
-                    style: widget.mode == OutputMode.displayOnly
-                        ? Theme.of(context).textTheme.displayMedium
-                        : Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Text('${l10n.confidenceLabel}: ',
-                          style: Theme.of(context).textTheme.bodySmall),
-                      Expanded(
-                        child: TweenAnimationBuilder<double>(
-                          tween: Tween(begin: 0, end: result.confidence),
-                          duration: _reduceMotion ? Duration.zero : Motion.page,
-                          curve: Motion.curve,
-                          builder: (context, value, _) => LinearProgressIndicator(
-                            value: value,
-                            minHeight: 8,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(l10n.candidatesLabel, style: Theme.of(context).textTheme.bodySmall),
-            ),
             Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: result.candidates.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  final selected = index == 0;
-                  return _StaggerIn(
-                    delay: _reduceMotion ? Duration.zero : Motion.staggerStep * index,
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        side: selected
-                            ? BorderSide(color: Theme.of(context).colorScheme.primary, width: 2)
-                            : null,
-                      ),
-                      onPressed: widget.mode == OutputMode.displayOnly ? null : () => _speak(index),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(result.candidates[index]),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            // Mode 3 shows text only — no audio actions.
-            if (widget.mode != OutputMode.displayOnly)
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        icon: const Icon(Icons.play_arrow, size: 32),
-                        label: Text(
-                          _speaking ? l10n.stop : l10n.speak,
-                          style: const TextStyle(fontSize: 18),
-                        ),
-                        onPressed: _speaking
-                            ? widget.onCancel // Stop while speaking (Z-20)
-                            : () => _speak(0),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: OutlinedButton(
-                        child: Text(l10n.cancel, style: const TextStyle(fontSize: 18)),
-                        onPressed: widget.onCancel,
-                      ),
-                    ),
-                  ],
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: result.confidence),
+                duration: _reduceMotion ? Duration.zero : Motion.page,
+                curve: Motion.curve,
+                builder: (context, value, _) => ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(value: value, minHeight: 8),
                 ),
               ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              '${l10n.confidenceValue} ${(result.confidence * 100).round()} %',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ],
+        ),
+        const SizedBox(height: 18),
+        Text(l10n.candidatesLabel, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Brand.petrol)),
+        const SizedBox(height: 8),
+        for (var index = 0; index < result.candidates.length; index++)
+          _StaggerIn(
+            delay: _reduceMotion ? Duration.zero : Motion.staggerStep * index,
+            child: _CandidateRow(
+              text: result.candidates[index],
+              selected: index == _selectedCandidate,
+              enabled: widget.mode != OutputMode.displayOnly,
+              onTap: () => setState(() => _selectedCandidate = index),
+            ),
+          ),
+        // Mode 3 shows text only — no audio actions.
+        if (widget.mode != OutputMode.displayOnly)
+          Padding(
+            padding: const EdgeInsets.only(top: 24),
+            child: Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    icon: Icon(_speaking ? Icons.stop : Icons.play_arrow, size: 28),
+                    label: Text(
+                      _speaking ? l10n.stop : l10n.speak,
+                      style: const TextStyle(fontSize: 17),
+                    ),
+                    onPressed: _speaking
+                        ? widget.onCancel // Stop while speaking (Z-20)
+                        : () => _speak(_selectedCandidate),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Brand.nachtblau,
+                      side: const BorderSide(color: Brand.nachtblau, width: 2),
+                    ),
+                    child: Text(l10n.cancel, style: const TextStyle(fontSize: 17)),
+                    onPressed: widget.onCancel,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+
+    return Scaffold(
+      appBar: BrandAppBar(title: l10n.resultTitle),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: content,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CandidateRow extends StatelessWidget {
+  const _CandidateRow({
+    required this.text,
+    required this.selected,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final String text;
+  final bool selected;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: Brand.eis,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: enabled ? onTap : null,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: selected ? Brand.petrol : Colors.transparent,
+                width: 2,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Brand.petrol, width: 2.5),
+                    color: selected ? Brand.petrol : Colors.transparent,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyLarge)),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -211,7 +254,7 @@ class _StaggerInState extends State<_StaggerIn> {
       duration: Motion.state,
       curve: Motion.curve,
       builder: (context, value, child) => Opacity(
-        opacity: value,
+        opacity: value.clamp(0, 1),
         child: Transform.translate(offset: Offset(0, 12 * (1 - value)), child: child),
       ),
       child: widget.child,

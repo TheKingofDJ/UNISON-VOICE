@@ -71,7 +71,9 @@ dist/
 *.iml
 coverage/
 
-# NOTE: brand assets are temporarily committed for the handover; clean before release.
+# Notion-copied originals stay local (app uses client/assets/brand/)
+/brand/
+# NOTE: client/assets/brand/ is temporarily committed for the handover; clean before release.
 
 # Generated mockup screenshots (local review artifacts)
 client/mockups/

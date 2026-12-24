@@ -69,5 +69,18 @@
   "navGlossary": "Words",
   "navSettings": "Settings",
   "outputModeExplainer": "Mode 1 speaks at once. A wrong sentence can be spoken before you see it. Mode 2 shows you the sentence first. Mode 3 shows text only.",
-  "continueLabel": "Continue"
+  "continueLabel": "Continue",
+  "consentAllowed": "Allowed",
+  "consentNotAllowed": "Not allowed",
+  "skip": "Later — offline only",
+  "offlineOnlyHint": "Both switches off = offline mode. You can start this way.",
+  "idleHint": "Tap and hold to speak",
+  "heardLabel": "I heard:",
+  "retry": "Try again",
+  "confidenceValue": "Confidence",
+  "outputSection": "OUTPUT",
+  "controlSection": "CONTROL",
+  "languageValue": "Deutsch ▾",
+  "consentStateActive": "Currently allowed: cloud processing, storing",
+  "myData": "View, export, delete my data"
 }

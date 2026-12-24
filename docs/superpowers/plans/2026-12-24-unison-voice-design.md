@@ -75,6 +75,8 @@ In-memory only, zero disk writes in the handler; `ulimit -c 0`; tmpfs `/tmp` (`n
 
 ## 4. Client design (Flutter)
 
+Targets: Android, iOS **and web** (same codebase, decision 24.12.2026). Web gaps, handled per platform: no Keychain/Keystore → token + DB key in browser storage with documented limits (no hardware-backed keystore on web); no SQLCipher → IndexedDB (origin-scoped, no cross-device sync); mic capture via browser `getUserMedia`; Silero VAD via ONNX runtime web. Mobile remains the reference platform; web shares all screens, theme and services through the same abstractions.
+
 ### 4.1 Services
 
 ```dart

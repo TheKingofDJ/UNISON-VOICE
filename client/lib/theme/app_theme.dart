@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 
 import 'brand.dart';
 
-/// Light and dark themes built from the brand tokens.
-/// Manrope for headings (ExtraBold) and text (Medium); Fraunces Italic only
-/// for single emotional accent words (TextStyle(fontFamily: 'Fraunces')).
+/// Light theme only (decision 24.12.2026). White background, Nachtblau text at
+/// full colour, Petrol primary with white icons/labels, Eis cards. Accents
+/// Ozean/Cyan are reserved for the waveform and large highlights — never small
+/// text. Manrope for everything; Fraunces Italic only for single accent words.
 
 abstract final class AppTypography {
   static const manrope = 'Manrope';
@@ -15,60 +16,65 @@ abstract final class AppTypography {
         fontFamily: fraunces,
         fontStyle: FontStyle.italic,
         fontSize: Theme.of(context).textTheme.bodyLarge?.fontSize,
+        color: Brand.nachtblau,
       );
 }
 
 abstract final class AppTheme {
-  static ThemeData light() => _theme(
-        background: Brand.weiss,
-        surface: Brand.eis,
-        onBackground: Brand.nachtblau,
-        primary: Brand.ozean,
-        onPrimary: Brand.weiss, // large text/buttons only; normal text uses nachtblau
-        accent: Brand.lagune,
-      );
+  static ThemeData light() => _theme();
 
-  static ThemeData dark() => _theme(
-        background: Brand.tiefsee,
-        surface: const Color(0xFF0D2436),
-        onBackground: Brand.weiss,
-        primary: Brand.cyan,
-        onPrimary: Brand.tiefsee,
-        accent: Brand.lagune,
-      );
-
-  static ThemeData _theme({
-    required Color background,
-    required Color surface,
-    required Color onBackground,
-    required Color primary,
-    required Color onPrimary,
-    required Color accent,
-  }) {
-    final isDark = background == Brand.tiefsee;
+  static ThemeData _theme() {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: Brand.petrol,
+      brightness: Brightness.light,
+      primary: Brand.petrol,
+      onPrimary: Brand.weiss,
+      secondary: Brand.ozean,
+      surface: Brand.eis,
+      error: const Color(0xFFB3261E),
+    );
     final base = ThemeData(
       useMaterial3: true,
-      brightness: isDark ? Brightness.dark : Brightness.light,
-      scaffoldBackgroundColor: background,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: primary,
-        brightness: isDark ? Brightness.dark : Brightness.light,
-        primary: primary,
-        onPrimary: onPrimary,
-        secondary: accent,
-        surface: surface,
-        error: const Color(0xFFB3261E),
-      ).copyWith(surface: surface),
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: Brand.weiss,
+      colorScheme: scheme,
       textTheme: const TextTheme(
-        displayLarge: TextStyle(fontFamily: AppTypography.manrope, fontWeight: FontWeight.w800),
-        displayMedium: TextStyle(fontFamily: AppTypography.manrope, fontWeight: FontWeight.w800),
-        headlineLarge: TextStyle(fontFamily: AppTypography.manrope, fontWeight: FontWeight.w800),
-        headlineMedium: TextStyle(fontFamily: AppTypography.manrope, fontWeight: FontWeight.w800),
-        titleLarge: TextStyle(fontFamily: AppTypography.manrope, fontWeight: FontWeight.w800),
-        bodyLarge: TextStyle(fontFamily: AppTypography.manrope, fontWeight: FontWeight.w500),
-        bodyMedium: TextStyle(fontFamily: AppTypography.manrope, fontWeight: FontWeight.w500),
-        bodySmall: TextStyle(fontFamily: AppTypography.manrope, fontWeight: FontWeight.w500),
-        labelLarge: TextStyle(fontFamily: AppTypography.manrope, fontWeight: FontWeight.w700),
+        displayLarge: TextStyle(fontFamily: AppTypography.manrope, fontWeight: FontWeight.w800, color: Brand.nachtblau),
+        displayMedium: TextStyle(fontFamily: AppTypography.manrope, fontWeight: FontWeight.w800, color: Brand.nachtblau),
+        headlineLarge: TextStyle(fontFamily: AppTypography.manrope, fontWeight: FontWeight.w800, color: Brand.nachtblau),
+        headlineMedium: TextStyle(fontFamily: AppTypography.manrope, fontWeight: FontWeight.w800, color: Brand.nachtblau),
+        titleLarge: TextStyle(fontFamily: AppTypography.manrope, fontWeight: FontWeight.w800, color: Brand.nachtblau),
+        bodyLarge: TextStyle(fontFamily: AppTypography.manrope, fontWeight: FontWeight.w500, color: Brand.nachtblau),
+        bodyMedium: TextStyle(fontFamily: AppTypography.manrope, fontWeight: FontWeight.w500, color: Brand.nachtblau),
+        bodySmall: TextStyle(fontFamily: AppTypography.manrope, fontWeight: FontWeight.w500, color: Brand.nachtblau),
+        labelLarge: TextStyle(fontFamily: AppTypography.manrope, fontWeight: FontWeight.w700, color: Brand.nachtblau),
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Brand.weiss,
+        foregroundColor: Brand.nachtblau,
+        elevation: 0,
+        titleTextStyle: TextStyle(
+          fontFamily: AppTypography.manrope,
+          fontWeight: FontWeight.w800,
+          fontSize: 17,
+          color: Brand.nachtblau,
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: Brand.eis,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        margin: EdgeInsets.zero,
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: Brand.petrol,
+        foregroundColor: Brand.weiss,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) =>
+            states.contains(WidgetState.selected) ? Brand.weiss : Brand.weiss),
+        trackColor: WidgetStateProperty.resolveWith((states) =>
+            states.contains(WidgetState.selected) ? Brand.petrol : const Color(0xFFC6D6DE)),
       ),
     );
 
@@ -78,15 +84,41 @@ abstract final class AppTheme {
       materialTapTargetSize: MaterialTapTargetSize.padded,
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
+          backgroundColor: Brand.petrol,
+          foregroundColor: Brand.weiss,
+          disabledBackgroundColor: Brand.petrol.withValues(alpha: 0.45),
           minimumSize: const Size(64, 64),
-          textStyle: base.textTheme.labelLarge,
+          textStyle: base.textTheme.labelLarge?.copyWith(color: Brand.weiss),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(minimumSize: const Size(64, 64)),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: Brand.petrol,
+          side: const BorderSide(color: Brand.petrol, width: 2),
+          minimumSize: const Size(64, 64),
+        ),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(minimumSize: const Size(64, 64)),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith((states) =>
+              states.contains(WidgetState.selected) ? Brand.petrol : Brand.weiss),
+          foregroundColor: WidgetStateProperty.resolveWith((states) =>
+              states.contains(WidgetState.selected) ? Brand.weiss : Brand.nachtblau),
+          textStyle: WidgetStateProperty.all(base.textTheme.labelLarge),
+        ),
+      ),
+      sliderTheme: const SliderThemeData(
+        activeTrackColor: Brand.petrol,
+        inactiveTrackColor: Color(0xFFDCEBF1),
+        thumbColor: Brand.weiss,
+        thumbShape: RoundSliderThumbShape(elevation: 3),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: Brand.ozean,
+        linearTrackColor: Color(0xFFDCEBF1),
       ),
     );
   }

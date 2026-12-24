@@ -5,11 +5,12 @@ import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 import '../theme/brand.dart';
 import 'brand_app_bar.dart';
+import 'brand_switch.dart';
 
-/// Onboarding and consent in Leichte Sprache (Z-09): two separate, unticked
-/// opt-ins — cloud processing and storing recordings/corrections — each
-/// explained in simple language, with a visible draft-for-legal-review marker.
-/// Interview research consent stays outside the app.
+/// Onboarding and consent in Leichte Sprache (Z-09): separate, unticked
+/// opt-ins — both OFF by default; leaving them off is a valid choice
+/// (offline-only). Continue is always enabled. Back arrow exits without
+/// deciding. The card list is ready for the Phase-4 consents.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({required this.controller, required this.onDone, super.key});
 
@@ -42,14 +43,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final l10n = AppLocalizations.of(context)!;
     final controller = widget.controller;
 
-    return Scaffold(
-      appBar: BrandAppBar(title: l10n.onboardingTitle),
-      body: SafeArea(
+    final body = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(20),
           children: [
-            Text(l10n.onboardingIntro, style: Theme.of(context).textTheme.bodyLarge),
+            Text(l10n.onboardingTitle, style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 8),
+            Text(l10n.onboardingIntro, style: Theme.of(context).textTheme.bodyLarge),
+            const SizedBox(height: 12),
             _DraftNotice(label: l10n.draftNotice),
             const SizedBox(height: 16),
             _ConsentCard(
@@ -65,15 +68,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               granted: controller.storeAllowed,
               onChanged: (value) => controller.setStoreAllowed(value),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
+            Text(l10n.offlineOnlyHint, style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 16),
             FilledButton(
-              onPressed: controller.decided ? widget.onDone : null,
+              // Always enabled: both switches off is a valid choice (offline).
+              onPressed: widget.onDone,
               style: FilledButton.styleFrom(minimumSize: const Size(0, 64)),
               child: Text(l10n.continueLabel, style: const TextStyle(fontSize: 18)),
             ),
           ],
         ),
       ),
+    );
+
+    return Scaffold(
+      appBar: BrandAppBar(title: l10n.onboardingTitle),
+      body: SafeArea(child: body),
     );
   }
 }
@@ -88,8 +99,8 @@ class _DraftNotice extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Brand.eis,
-        border: Border.all(color: Brand.ozean),
-        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Brand.ozean, width: 1.5),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         children: [
@@ -123,12 +134,6 @@ class _ConsentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: granted ? Theme.of(context).colorScheme.primary : Colors.grey.shade300),
-      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -137,17 +142,9 @@ class _ConsentCard extends StatelessWidget {
             Text(title, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(body, style: Theme.of(context).textTheme.bodyMedium),
-            const SizedBox(height: 12),
-            // Separate, unticked by default; nothing is pre-selected (Z-09).
-            SwitchListTile(
-              value: granted,
-              onChanged: onChanged,
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                granted ? AppLocalizations.of(context)!.consentAllow : AppLocalizations.of(context)!.consentDecline,
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
-            ),
+            const SizedBox(height: 8),
+            // Nothing pre-selected (Z-09); the label mirrors the stored value.
+            BrandSwitch(value: granted, onChanged: onChanged),
           ],
         ),
       ),

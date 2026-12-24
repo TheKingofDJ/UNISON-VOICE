@@ -9,7 +9,7 @@ import 'package:unison_voice/l10n/app_localizations.dart';
 import 'package:unison_voice/controller/consent_controller.dart';
 import 'package:unison_voice/controller/locale_controller.dart';
 import 'package:unison_voice/controller/talk_controller.dart';
-import 'package:unison_voice/main.dart';
+import 'package:unison_voice/app_router.dart';
 import 'package:unison_voice/services/local_store.dart';
 import 'package:unison_voice/services/service_router.dart';
 import 'package:unison_voice/services/speech_translation_service.dart';
@@ -61,13 +61,7 @@ class _StubService implements SpeechTranslationService {
 
 void main() {
   testWidgets('home shows the brand logo above the wordmark', (tester) async {
-    await tester.pumpWidget(
-      UnisonVoiceApp(
-        store: InMemoryLocalStore(),
-        consentController: ConsentController(InMemoryLocalStore()),
-        localeController: LocaleController(InMemoryLocalStore()),
-      ),
-    );
+    await tester.pumpWidget(AppScope());
     final image = find.byType(Image).first;
     expect(image, findsOneWidget);
     expect(tester.widget<Image>(image).image, isNotNull);

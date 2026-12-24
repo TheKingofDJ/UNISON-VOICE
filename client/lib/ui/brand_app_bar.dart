@@ -1,17 +1,35 @@
 import 'package:flutter/material.dart';
 
-/// App bar with the mini brand icon in the top-left corner, used on every
-/// screen after home.
+/// App bar with the mini brand icon. Every screen except Talk shows a back
+/// button next to the logo (approved design, 24.12.2026).
 class BrandAppBar extends AppBar {
-  BrandAppBar({required String title, super.key, super.bottom, List<Widget>? actions})
+  BrandAppBar({required String title, super.key, super.bottom, List<Widget>? actions, bool showBack = true})
       : super(
           title: Text(title),
           actions: actions,
-          leading: const Padding(
-            padding: EdgeInsets.all(10),
-            child: _BrandIcon(),
-          ),
+          automaticallyImplyLeading: false,
+          leadingWidth: showBack ? 96 : kToolbarHeight,
+          leading: showBack
+              ? const _BackWithLogo()
+              : const Padding(
+                  padding: EdgeInsets.all(10),
+                  child: _BrandIcon(),
+                ),
         );
+}
+
+class _BackWithLogo extends StatelessWidget {
+  const _BackWithLogo();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const BackButton(),
+        const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: _BrandIcon()),
+      ],
+    );
+  }
 }
 
 class _BrandIcon extends StatelessWidget {
@@ -22,6 +40,7 @@ class _BrandIcon extends StatelessWidget {
     return Image.asset(
       'assets/brand/icon.png',
       fit: BoxFit.contain,
+      semanticLabel: 'Unison Voice Logo',
     );
   }
 }

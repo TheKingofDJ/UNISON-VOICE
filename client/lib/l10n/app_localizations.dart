@@ -514,6 +514,84 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Weiter'**
   String get continueLabel;
+
+  /// No description provided for @consentAllowed.
+  ///
+  /// In de, this message translates to:
+  /// **'Erlaubt'**
+  String get consentAllowed;
+
+  /// No description provided for @consentNotAllowed.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht erlaubt'**
+  String get consentNotAllowed;
+
+  /// No description provided for @skip.
+  ///
+  /// In de, this message translates to:
+  /// **'Später — nur offline nutzen'**
+  String get skip;
+
+  /// No description provided for @offlineOnlyHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Beide Schalter aus = Offline-Modus. Du kannst so starten.'**
+  String get offlineOnlyHint;
+
+  /// No description provided for @idleHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Tippe und halte, um zu sprechen'**
+  String get idleHint;
+
+  /// No description provided for @heardLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Ich habe gehört:'**
+  String get heardLabel;
+
+  /// No description provided for @retry.
+  ///
+  /// In de, this message translates to:
+  /// **'Erneut versuchen'**
+  String get retry;
+
+  /// No description provided for @confidenceValue.
+  ///
+  /// In de, this message translates to:
+  /// **'Sicherheit'**
+  String get confidenceValue;
+
+  /// No description provided for @outputSection.
+  ///
+  /// In de, this message translates to:
+  /// **'AUSGABE'**
+  String get outputSection;
+
+  /// No description provided for @controlSection.
+  ///
+  /// In de, this message translates to:
+  /// **'BEDIENUNG'**
+  String get controlSection;
+
+  /// No description provided for @languageValue.
+  ///
+  /// In de, this message translates to:
+  /// **'Deutsch ▾'**
+  String get languageValue;
+
+  /// No description provided for @consentStateActive.
+  ///
+  /// In de, this message translates to:
+  /// **'Aktuell erlaubt: Cloud-Verarbeitung, Speichern'**
+  String get consentStateActive;
+
+  /// No description provided for @myData.
+  ///
+  /// In de, this message translates to:
+  /// **'Meine Daten ansehen, exportieren, löschen'**
+  String get myData;
 }
 
 class _AppLocalizationsDelegate
