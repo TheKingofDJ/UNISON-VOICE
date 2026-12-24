@@ -1,3 +1,72 @@
-# Temporary files and directories
-temp/
+# --- Privacy: never commit audio, models, secrets, participant data ---
+# Audio / recordings
+*.wav
+*.pcm
+*.mp3
+*.m4a
+*.aac
+*.ogg
+*.flac
+recordings/
+uploads/
+exports/
 
+# Models / weights (downloaded or trained)
+*.onnx
+*.gguf
+*.ggml
+*.mlmodelc
+*.tflite
+*.bin
+models/
+weights/
+whisper_cache/
+llm_cache/
+
+# Secrets / environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+secrets/
+
+# Participant / consent data
+consent*
+participants*
+*keylist*
+pseudonym*
+
+# --- Notion-copied sources and generated intermediates (stay local only) ---
+docs/*.pdf
+docs/*.extracted.txt
+docs/compliance.md
+brand/
+logo.jpg
+
+# --- OS / tooling noise ---
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.remember/
+.claude/
+CLAUDE.local.md
+.idea/
+.vscode/
+temp/
+*.log
+core
+.DS_Store
+Thumbs.db
+
+# --- Build outputs ---
+node_modules/
+build/
+dist/
+.dart_tool/
+.flutter-plugins*
+*.iml
+coverage/
