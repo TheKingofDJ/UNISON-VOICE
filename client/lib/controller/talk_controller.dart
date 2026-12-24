@@ -1,0 +1,129 @@
+import 'dart:async';
+import 'dart:math';
+import 'dart:typed_data';
+
+import '../services/service_router.dart';
+import '../services/service_router_protocol.dart';
+import '../services/speech_translation_service.dart';
+
+enum TalkState { idle, listening, processing, result, error }
+
+/// Drives the Talk screen: hold-to-talk, live waveform amplitudes,
+/// processing state, and the routed utterance result.
+class TalkController extends ChangeNotifierBase {
+  TalkController({
+    required ServiceRouterProtocol router,
+    required bool cloudConsent,
+    this.simulateError = false,
+  })  : _router = router,
+        _cloudConsent = cloudConsent;
+
+  final ServiceRouterProtocol _router;
+  final bool _cloudConsent;
+  final bool simulateError;
+
+  TalkState _state = TalkState.idle;
+  TranscriptResult? _result;
+  final _amplitudes = <double>[];
+  final _frameTimerDisposers = <Timer>[];
+  Completer<TranscriptResult>? _pending;
+
+  TalkState get state => _state;
+  TranscriptResult? get result => _result;
+  bool get isOffline => !_cloudConsent;
+  List<double> get amplitudes => List.unmodifiable(_amplitudes);
+  Future<TranscriptResult> get resultFuture =>
+      _pending?.future ?? Future.value(const TranscriptResult(raw: '', normalized: '', candidates: [], confidence: 0, prefetchedWav: null));
+
+  Future<void> startListening() async {
+    _state = TalkState.listening;
+    notifyListeners();
+    await _router.selectForSession(cloudConsent: _cloudConsent);
+    // Simulated capture: real mic wiring (record + Silero VAD) is injected in
+    // the platform integration phase; the UI contract is amplitude frames.
+    final random = Random(7);
+    // First frame lands immediately so the waveform starts without dead time.
+    _router.recordFrame(Uint8List.fromList(List.generate(3200, (_) => random.nextInt(256))));
+    _amplitudes.add(0.3 + random.nextDouble() * 0.6);
+    for (var i = 0; i < 6; i++) {
+      _frameTimerDisposers.add(Timer(Duration(milliseconds: 40 + i * 10), () {
+        final frame = Uint8List.fromList(List.generate(3200, (_) => random.nextInt(256)));
+        _router.recordFrame(frame);
+        _amplitudes.add(0.3 + random.nextDouble() * 0.6);
+        notifyListeners();
+      }));
+    }
+  }
+
+  /// Release of the hold-to-talk button: end of utterance.
+  void stopListening() {
+    for (final timer in _frameTimerDisposers) {
+      timer.cancel();
+    }
+    _frameTimerDisposers.clear();
+    _state = TalkState.processing;
+    notifyListeners();
+    _pending = Completer<TranscriptResult>();
+    _complete();
+  }
+
+  Future<void> _complete() async {
+    try {
+      if (simulateError) {
+        throw StateError('simulated backend failure');
+      }
+      final routed = await _router.completeUtterance(cloudConsent: _cloudConsent);
+      _result = routed.result;
+      _state = TalkState.result;
+      _pending!.complete(_result!);
+    } on Exception catch (e) {
+      _state = TalkState.error;
+      _pending!.completeError(e);
+    } on Error catch (e) {
+      _state = TalkState.error;
+      _pending!.completeError(e);
+    }
+    notifyListeners();
+  }
+
+  /// User picked a candidate / confirmed; returns the text to speak.
+  String confirmedText(int index) {
+    final result = _result;
+    if (result == null) return '';
+    if (index == 0) return result.normalized;
+    if (index < result.candidates.length) return result.candidates[index];
+    return result.normalized;
+  }
+
+  void reset() {
+    _state = TalkState.idle;
+    _result = null;
+    _amplitudes.clear();
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    for (final timer in _frameTimerDisposers) {
+      timer.cancel();
+    }
+    super.dispose();
+  }
+}
+
+/// Minimal ChangeNotifier stand-in to keep the controller free of Flutter
+/// imports (pure Dart, fully unit-testable).
+class ChangeNotifierBase {
+  final List<void Function()> _listeners = [];
+
+  void addListener(void Function() listener) => _listeners.add(listener);
+  void removeListener(void Function() listener) => _listeners.remove(listener);
+
+  void notifyListeners() {
+    for (final listener in List.of(_listeners)) {
+      listener();
+    }
+  }
+
+  void dispose() => _listeners.clear();
+}

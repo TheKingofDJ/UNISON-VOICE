@@ -1,0 +1,165 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+
+import '../l10n/app_localizations.dart';
+import '../services/speech_translation_service.dart';
+import '../theme/app_theme.dart';
+import '../theme/brand.dart';
+
+/// Output modes (Z-06):
+/// 1. Direct — plays at once, always-visible Stop (Z-20).
+/// 2. Review (default) — no audio before the user taps Speak.
+/// 3. Display only — large text, no sound.
+/// The pre-fetched WAV is held silently in RAM; Cancel discards it unplayed.
+class ResultScreen extends StatefulWidget {
+  const ResultScreen({
+    required this.result,
+    required this.mode,
+    required this.onSpeak,
+    required this.onCancel,
+    required this.onBack,
+    super.key,
+  });
+
+  final TranscriptResult result;
+  final OutputMode mode;
+  final Future<void> Function(String text, Uint8List? prefetchedWav) onSpeak;
+  final VoidCallback onCancel;
+  final VoidCallback onBack;
+
+  @override
+  State<ResultScreen> createState() => _ResultScreenState();
+}
+
+enum OutputMode { direct, review, displayOnly }
+
+class _ResultScreenState extends State<ResultScreen> {
+  bool _speaking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Mode 1 plays immediately after the utterance ends (Z-06/Z-20).
+    if (widget.mode == OutputMode.direct) {
+      Future<void>.microtask(() => _speak(0));
+    }
+  }
+
+  Future<void> _speak(int candidateIndex) async {
+    final text = widget.mode == OutputMode.direct
+        ? widget.result.normalized
+        : (candidateIndex == 0 ? widget.result.normalized : widget.result.candidates[candidateIndex]);
+    setState(() => _speaking = true);
+    await widget.onSpeak(text, widget.result.prefetchedWav);
+    if (mounted) setState(() => _speaking = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final result = widget.result;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.resultTitle),
+        leading: BackButton(onPressed: widget.onBack),
+      ),
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.rawTranscriptLabel, style: Theme.of(context).textTheme.bodySmall),
+                  Text(result.raw, style: Theme.of(context).textTheme.bodyMedium),
+                  const SizedBox(height: 16),
+                  Text(l10n.normalizedLabel, style: Theme.of(context).textTheme.bodySmall),
+                  // Mode 3: large display text.
+                  Text(
+                    result.normalized,
+                    style: widget.mode == OutputMode.displayOnly
+                        ? Theme.of(context).textTheme.displayMedium
+                        : Theme.of(context).textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Text('${l10n.confidenceLabel}: ',
+                          style: Theme.of(context).textTheme.bodySmall),
+                      Expanded(
+                        child: LinearProgressIndicator(
+                          value: result.confidence,
+                          minHeight: 8,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(l10n.candidatesLabel, style: Theme.of(context).textTheme.bodySmall),
+            ),
+            Expanded(
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: result.candidates.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                itemBuilder: (context, index) {
+                  final selected = index == 0;
+                  return OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      side: selected
+                          ? BorderSide(color: Theme.of(context).colorScheme.primary, width: 2)
+                          : null,
+                    ),
+                    onPressed: widget.mode == OutputMode.displayOnly ? null : () => _speak(index),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(result.candidates[index]),
+                    ),
+                  );
+                },
+              ),
+            ),
+            // Mode 3 shows text only — no audio actions.
+            if (widget.mode != OutputMode.displayOnly)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        icon: const Icon(Icons.play_arrow, size: 32),
+                        label: Text(
+                          _speaking ? l10n.stop : l10n.speak,
+                          style: const TextStyle(fontSize: 18),
+                        ),
+                        onPressed: _speaking
+                            ? widget.onCancel // Stop while speaking (Z-20)
+                            : () => _speak(0),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: OutlinedButton(
+                        child: Text(l10n.cancel, style: const TextStyle(fontSize: 18)),
+                        onPressed: widget.onCancel,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

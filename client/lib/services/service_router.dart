@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'service_router_protocol.dart';
 import 'speech_translation_service.dart';
 
 enum UtteranceSource { cloud, offline, offlineFallback }
@@ -15,7 +16,7 @@ class RoutedUtterance {
 /// implements the v3 dual-buffer shadow recording: while streaming online, a
 /// local RAM copy of the active utterance is kept; if the cloud does not
 /// deliver a result within [ackTimeout], the buffered audio is re-run offline.
-class ServiceRouter {
+class ServiceRouter implements ServiceRouterProtocol {
   ServiceRouter({
     required SpeechTranslationService cloud,
     required SpeechTranslationService offline,
