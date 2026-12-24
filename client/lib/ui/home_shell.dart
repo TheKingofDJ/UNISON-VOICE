@@ -103,8 +103,12 @@ class _HomeShellState extends State<HomeShell> {
             FilledButton.icon(
               icon: const Icon(Icons.mic, size: 32),
               label: Text(l10n.talkTitle, style: const TextStyle(fontSize: 20)),
-              onPressed: () {
-                final controller = widget.buildController?.call() ?? defaultTalkController();
+              onPressed: () async {
+                final controller = widget.buildController?.call() ??
+                    defaultTalkController(cloudConsent: widget.consent.cloudAllowed);
+                // Output mode from settings; review is the default (Z-06).
+                controller.outputMode = await widget.store.setting('output_mode') ?? 'review';
+                if (!context.mounted) return;
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => TalkScreen(
