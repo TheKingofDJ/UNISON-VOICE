@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:unison_voice/l10n/app_localizations.dart';
 
+import 'package:unison_voice/controller/consent_controller.dart';
 import 'package:unison_voice/controller/locale_controller.dart';
 import 'package:unison_voice/controller/talk_controller.dart';
 import 'package:unison_voice/main.dart';
@@ -58,7 +59,11 @@ class _StubService implements SpeechTranslationService {
 void main() {
   testWidgets('home shows the brand logo above the wordmark', (tester) async {
     await tester.pumpWidget(
-      UnisonVoiceApp(localeController: LocaleController(InMemoryLocalStore())),
+      UnisonVoiceApp(
+        store: InMemoryLocalStore(),
+        consentController: ConsentController(InMemoryLocalStore()),
+        localeController: LocaleController(InMemoryLocalStore()),
+      ),
     );
     final image = find.byType(Image).first;
     expect(image, findsOneWidget);

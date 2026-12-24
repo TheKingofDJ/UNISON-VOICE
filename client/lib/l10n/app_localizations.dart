@@ -116,25 +116,25 @@ abstract class AppLocalizations {
   /// No description provided for @consentCloudTitle.
   ///
   /// In de, this message translates to:
-  /// **'Verarbeitung in der Cloud'**
+  /// **'1. Verarbeitung im Internet (Cloud)'**
   String get consentCloudTitle;
 
   /// No description provided for @consentCloudBody.
   ///
   /// In de, this message translates to:
-  /// **'Deine Sprache wird auf einem Server ausgewertet. Das passiert nur, wenn du es hier erlaubst.'**
+  /// **'Wenn du dies erlaubst, wird deine Sprache auf einen Server gesendet und dort ausgewertet. Die Sprache wird nur im Arbeitsspeicher verarbeitet und nicht gespeichert. Ohne diese Erlaubnis arbeitet die App nur auf dem Gerät, und die Erkennung ist schlechter.'**
   String get consentCloudBody;
 
   /// No description provided for @consentStoreTitle.
   ///
   /// In de, this message translates to:
-  /// **'Aufnahmen und Korrekturen speichern'**
+  /// **'2. Aufnahmen und Korrekturen speichern'**
   String get consentStoreTitle;
 
   /// No description provided for @consentStoreBody.
   ///
   /// In de, this message translates to:
-  /// **'Die App darf deine Aufnahmen und Korrekturen speichern, um dein Sprachprofil zu verbessern.'**
+  /// **'Wenn du dies erlaubst, speichert die App deine Aufnahmen und deine Korrekturen auf dem Gerät, um dein Sprachprofil zu verbessern. Die App lernt nur mit Daten, die du freigibst.'**
   String get consentStoreBody;
 
   /// No description provided for @consentDraftNotice.
@@ -310,6 +310,210 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Textgröße'**
   String get textSize;
+
+  /// No description provided for @onboardingTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Willkommen bei Unison Voice'**
+  String get onboardingTitle;
+
+  /// No description provided for @onboardingIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese App hilft dir, verstanden zu werden. Bitte entscheide unten, was die App tun darf. Du kannst jede Erlaubnis später jederzeit widerrufen.'**
+  String get onboardingIntro;
+
+  /// No description provided for @draftNotice.
+  ///
+  /// In de, this message translates to:
+  /// **'Entwurf — dieser Text ist noch nicht rechtlich geprüft.'**
+  String get draftNotice;
+
+  /// No description provided for @glossaryTerms.
+  ///
+  /// In de, this message translates to:
+  /// **'Wörter'**
+  String get glossaryTerms;
+
+  /// No description provided for @glossaryPhrases.
+  ///
+  /// In de, this message translates to:
+  /// **'Phrasen'**
+  String get glossaryPhrases;
+
+  /// No description provided for @glossaryCorrections.
+  ///
+  /// In de, this message translates to:
+  /// **'Korrekturen'**
+  String get glossaryCorrections;
+
+  /// No description provided for @add.
+  ///
+  /// In de, this message translates to:
+  /// **'Hinzufügen'**
+  String get add;
+
+  /// No description provided for @edit.
+  ///
+  /// In de, this message translates to:
+  /// **'Bearbeiten'**
+  String get edit;
+
+  /// No description provided for @delete.
+  ///
+  /// In de, this message translates to:
+  /// **'Löschen'**
+  String get delete;
+
+  /// No description provided for @save.
+  ///
+  /// In de, this message translates to:
+  /// **'Speichern'**
+  String get save;
+
+  /// No description provided for @termLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Wort'**
+  String get termLabel;
+
+  /// No description provided for @noteLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Notiz (optional)'**
+  String get noteLabel;
+
+  /// No description provided for @phraseLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Phrase'**
+  String get phraseLabel;
+
+  /// No description provided for @rawLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Erkannt (falsch)'**
+  String get rawLabel;
+
+  /// No description provided for @intendedLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Gemeint (richtig)'**
+  String get intendedLabel;
+
+  /// No description provided for @releasedLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Zum Lernen freigegeben'**
+  String get releasedLabel;
+
+  /// No description provided for @emptyGlossary.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Einträge.'**
+  String get emptyGlossary;
+
+  /// No description provided for @outputModeLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Ausgabemodus'**
+  String get outputModeLabel;
+
+  /// No description provided for @pauseLengthLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Pausenlänge (Sekunden)'**
+  String get pauseLengthLabel;
+
+  /// No description provided for @uiLanguageLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'App-Sprache'**
+  String get uiLanguageLabel;
+
+  /// No description provided for @languageSystem.
+  ///
+  /// In de, this message translates to:
+  /// **'System'**
+  String get languageSystem;
+
+  /// No description provided for @reduceMotionLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Bewegung reduzieren'**
+  String get reduceMotionLabel;
+
+  /// No description provided for @textSizeLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Textgröße'**
+  String get textSizeLabel;
+
+  /// No description provided for @privacySection.
+  ///
+  /// In de, this message translates to:
+  /// **'Datenschutz'**
+  String get privacySection;
+
+  /// No description provided for @syntheticNoticeLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Hinweis für Gesprächspartner zeigen'**
+  String get syntheticNoticeLabel;
+
+  /// No description provided for @deleteAllConfirm.
+  ///
+  /// In de, this message translates to:
+  /// **'Wirklich alle Daten löschen? Das kann nicht zurückgenommen werden.'**
+  String get deleteAllConfirm;
+
+  /// No description provided for @yesDelete.
+  ///
+  /// In de, this message translates to:
+  /// **'Ja, löschen'**
+  String get yesDelete;
+
+  /// No description provided for @noKeep.
+  ///
+  /// In de, this message translates to:
+  /// **'Nein, behalten'**
+  String get noKeep;
+
+  /// No description provided for @consentWithdrawn.
+  ///
+  /// In de, this message translates to:
+  /// **'Einwilligung widerrufen. Die App arbeitet jetzt nur auf dem Gerät.'**
+  String get consentWithdrawn;
+
+  /// No description provided for @consentGranted.
+  ///
+  /// In de, this message translates to:
+  /// **'Erlaubnis gespeichert.'**
+  String get consentGranted;
+
+  /// No description provided for @navGlossary.
+  ///
+  /// In de, this message translates to:
+  /// **'Wörter'**
+  String get navGlossary;
+
+  /// No description provided for @navSettings.
+  ///
+  /// In de, this message translates to:
+  /// **'Einstellungen'**
+  String get navSettings;
+
+  /// No description provided for @outputModeExplainer.
+  ///
+  /// In de, this message translates to:
+  /// **'Modus 1 spricht sofort. Dabei kann ein falscher Satz ausgegeben werden, bevor du ihn siehst. Modus 2 zeigt dir den Satz zuerst. Modus 3 zeigt nur Text.'**
+  String get outputModeExplainer;
+
+  /// No description provided for @continueLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Weiter'**
+  String get continueLabel;
 }
 
 class _AppLocalizationsDelegate

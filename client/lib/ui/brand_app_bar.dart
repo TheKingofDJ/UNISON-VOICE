@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 /// App bar with the mini brand icon in the top-left corner, used on every
 /// screen after home.
 class BrandAppBar extends AppBar {
-  BrandAppBar({required String title, super.key, List<Widget>? actions})
+  BrandAppBar({required String title, super.key, super.bottom, List<Widget>? actions})
       : super(
           title: Text(title),
           actions: actions,

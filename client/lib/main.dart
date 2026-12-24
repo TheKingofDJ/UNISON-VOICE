@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'controller/consent_controller.dart';
 import 'controller/locale_controller.dart';
 import 'l10n/app_localizations.dart';
 import 'services/local_store.dart';
@@ -8,12 +9,26 @@ import 'theme/app_theme.dart';
 import 'ui/home_shell.dart';
 
 void main() {
-  runApp(UnisonVoiceApp(localeController: LocaleController(InMemoryLocalStore())));
+  // In-memory store here; the SQLCipher-backed store lands with the
+  // platform phase (encrypted DB, key in secure storage).
+  final store = InMemoryLocalStore();
+  runApp(UnisonVoiceApp(
+    store: store,
+    consentController: ConsentController(store),
+    localeController: LocaleController(store),
+  ));
 }
 
 class UnisonVoiceApp extends StatefulWidget {
-  const UnisonVoiceApp({required this.localeController, super.key});
+  const UnisonVoiceApp({
+    required this.store,
+    required this.consentController,
+    required this.localeController,
+    super.key,
+  });
 
+  final LocalStore store;
+  final ConsentController consentController;
   final LocaleController localeController;
 
   @override
@@ -61,7 +76,11 @@ class _UnisonVoiceAppState extends State<UnisonVoiceApp> {
       locale: _locale,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
-      home: const HomeShell(),
+      home: HomeShell(
+        store: widget.store,
+        consent: widget.consentController,
+        locale: widget.localeController,
+      ),
     );
   }
 }

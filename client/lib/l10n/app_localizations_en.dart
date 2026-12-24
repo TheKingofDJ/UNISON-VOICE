@@ -19,18 +19,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homePlaceholder => 'Placeholder — screens to follow';
 
   @override
-  String get consentCloudTitle => 'Cloud processing';
+  String get consentCloudTitle => '1. Processing on the internet (cloud)';
 
   @override
   String get consentCloudBody =>
-      'Your speech is processed on a server. This happens only if you allow it here.';
+      'If you allow this, your speech is sent to a server and processed there. The speech is processed in memory only and not stored. Without this permission the app works on the device only, and recognition is weaker.';
 
   @override
-  String get consentStoreTitle => 'Store recordings and corrections';
+  String get consentStoreTitle => '2. Store recordings and corrections';
 
   @override
   String get consentStoreBody =>
-      'The app may store your recordings and corrections to improve your speech profile.';
+      'If you allow this, the app stores your recordings and corrections on the device to improve your speech profile. The app only learns from data you release.';
 
   @override
   String get consentDraftNotice => 'Draft — wording not yet legally reviewed';
@@ -119,4 +119,111 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textSize => 'Text size';
+
+  @override
+  String get onboardingTitle => 'Welcome to Unison Voice';
+
+  @override
+  String get onboardingIntro =>
+      'This app helps you be understood. Please decide below what the app may do. You can revoke each permission at any time.';
+
+  @override
+  String get draftNotice =>
+      'Draft — this text has not been legally reviewed yet.';
+
+  @override
+  String get glossaryTerms => 'Words';
+
+  @override
+  String get glossaryPhrases => 'Phrases';
+
+  @override
+  String get glossaryCorrections => 'Corrections';
+
+  @override
+  String get add => 'Add';
+
+  @override
+  String get edit => 'Edit';
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get termLabel => 'Word';
+
+  @override
+  String get noteLabel => 'Note (optional)';
+
+  @override
+  String get phraseLabel => 'Phrase';
+
+  @override
+  String get rawLabel => 'Recognised (wrong)';
+
+  @override
+  String get intendedLabel => 'Meant (right)';
+
+  @override
+  String get releasedLabel => 'Released for learning';
+
+  @override
+  String get emptyGlossary => 'No entries yet.';
+
+  @override
+  String get outputModeLabel => 'Output mode';
+
+  @override
+  String get pauseLengthLabel => 'Pause length (seconds)';
+
+  @override
+  String get uiLanguageLabel => 'App language';
+
+  @override
+  String get languageSystem => 'System';
+
+  @override
+  String get reduceMotionLabel => 'Reduce motion';
+
+  @override
+  String get textSizeLabel => 'Text size';
+
+  @override
+  String get privacySection => 'Privacy';
+
+  @override
+  String get syntheticNoticeLabel => 'Show notice for conversation partners';
+
+  @override
+  String get deleteAllConfirm =>
+      'Really delete all data? This cannot be undone.';
+
+  @override
+  String get yesDelete => 'Yes, delete';
+
+  @override
+  String get noKeep => 'No, keep';
+
+  @override
+  String get consentWithdrawn =>
+      'Consent withdrawn. The app now works on the device only.';
+
+  @override
+  String get consentGranted => 'Permission saved.';
+
+  @override
+  String get navGlossary => 'Words';
+
+  @override
+  String get navSettings => 'Settings';
+
+  @override
+  String get outputModeExplainer =>
+      'Mode 1 speaks at once. A wrong sentence can be spoken before you see it. Mode 2 shows you the sentence first. Mode 3 shows text only.';
+
+  @override
+  String get continueLabel => 'Continue';
 }

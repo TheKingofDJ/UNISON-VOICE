@@ -31,6 +31,17 @@ class TalkController extends ChangeNotifierBase {
   TalkState get state => _state;
   TranscriptResult? get result => _result;
   bool get isOffline => !_cloudConsent;
+
+  /// Output mode key ('direct' | 'review' | 'display'); review is the
+  /// default (Z-06). Wired to the settings store in the platform phase.
+  String get outputMode => _outputMode;
+  String _outputMode = 'review';
+
+  set outputMode(String mode) {
+    assert(['direct', 'review', 'display'].contains(mode));
+    _outputMode = mode;
+  }
+
   List<double> get amplitudes => List.unmodifiable(_amplitudes);
   Future<TranscriptResult> get resultFuture =>
       _pending?.future ?? Future.value(const TranscriptResult(raw: '', normalized: '', candidates: [], confidence: 0, prefetchedWav: null));
