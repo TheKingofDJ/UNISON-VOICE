@@ -101,12 +101,15 @@ abstract final class AppTheme {
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(minimumSize: const Size(64, 64)),
       ),
+      // Segments sit flat on Eis cards (no nested card-in-card).
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
           backgroundColor: WidgetStateProperty.resolveWith((states) =>
-              states.contains(WidgetState.selected) ? Brand.petrol : Brand.weiss),
+              states.contains(WidgetState.selected) ? Brand.petrol : Colors.transparent),
           foregroundColor: WidgetStateProperty.resolveWith((states) =>
               states.contains(WidgetState.selected) ? Brand.weiss : Brand.nachtblau),
+          overlayColor: WidgetStateProperty.all(Brand.petrol.withValues(alpha: 0.08)),
+          side: WidgetStateProperty.all(BorderSide.none),
           textStyle: WidgetStateProperty.all(base.textTheme.labelLarge),
         ),
       ),
