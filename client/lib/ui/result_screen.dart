@@ -6,6 +6,7 @@ import '../l10n/app_localizations.dart';
 import '../services/speech_translation_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/brand.dart';
+import 'brand_app_bar.dart';
 
 /// Output modes (Z-06):
 /// 1. Direct — plays at once, always-visible Stop (Z-20).
@@ -61,9 +62,9 @@ class _ResultScreenState extends State<ResultScreen> {
     final result = widget.result;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.resultTitle),
-        leading: BackButton(onPressed: widget.onBack),
+      appBar: BrandAppBar(
+        title: l10n.resultTitle,
+        actions: [BackButton(onPressed: widget.onBack)],
       ),
       body: SafeArea(
         child: Column(

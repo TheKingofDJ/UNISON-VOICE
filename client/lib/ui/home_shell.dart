@@ -24,6 +24,12 @@ class HomeShell extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            Image.asset(
+              'assets/brand/icon.png',
+              height: 96,
+              fit: BoxFit.contain,
+            ),
+            const SizedBox(height: 8),
             Row(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.baseline,

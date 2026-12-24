@@ -6,6 +6,7 @@ import '../controller/talk_controller.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 import '../theme/brand.dart';
+import 'brand_app_bar.dart';
 
 /// Talk screen: hold-to-talk, live waveform, processing, error and offline
 /// states, quick phrases fallback (Z-14). Motion explains state; nothing
@@ -61,7 +62,7 @@ class _TalkScreenState extends State<TalkScreen> {
     _reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? _reduceMotion;
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.talkTitle)),
+      appBar: BrandAppBar(title: l10n.talkTitle),
       body: SafeArea(
         child: Column(
           children: [
