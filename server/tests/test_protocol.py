@@ -211,3 +211,19 @@ class TestLogging:
         joined = " ".join(record.getMessage() for record in caplog.records)
         assert "ich bin gestern" not in joined.lower()
         assert "\x00\x01" not in joined
+
+
+class TestTokenPin:
+    def test_pinned_token_accepts_only_match(self):
+        settings = make_settings(device_token="b" * 64)
+        with TestClient(create_app(settings)) as client:
+            with client.websocket_connect("/ws/translate") as ws:
+                ws.send_text(session_start(token="b" * 64))
+                assert recv_json(ws)["type"] == "session_ready"
+
+    def test_pinned_token_rejects_other_valid_tokens(self):
+        settings = make_settings(device_token="b" * 64)
+        with TestClient(create_app(settings)) as client:
+            with client.websocket_connect("/ws/translate") as ws:
+                ws.send_text(session_start(token=TOKEN))
+                expect_close(ws, 4001)

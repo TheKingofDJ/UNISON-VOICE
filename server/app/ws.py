@@ -73,9 +73,11 @@ class _RateLimiter:
         return True
 
 
-def _validate_session(payload: dict) -> tuple[str, list[str], list[dict[str, str]]]:
+def _validate_session(payload: dict, settings: Settings | None = None) -> tuple[str, list[str], list[dict[str, str]]]:
     token = payload.get("device_token")
     if not isinstance(token, str) or not _TOKEN_RE.match(token):
+        raise SessionClose(CLOSE_AUTH)
+    if settings is not None and settings.device_token and token != settings.device_token:
         raise SessionClose(CLOSE_AUTH)
     if payload.get("cloud_consent") is not True:
         raise SessionClose(CLOSE_CONSENT)
@@ -141,7 +143,7 @@ async def translate_ws(ws: WebSocket, settings: Settings, services: Services) ->
             msg_type = payload.get("type")
             try:
                 if msg_type == "session_start":
-                    device_token, glossary, correction_pairs = _validate_session(payload)
+                    device_token, glossary, correction_pairs = _validate_session(payload, settings)
                     if not limiter.allow(device_token):
                         raise SessionClose(CLOSE_RATE)
                     consent_verified = True

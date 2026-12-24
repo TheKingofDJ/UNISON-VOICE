@@ -19,3 +19,8 @@ class Settings(BaseSettings):
     max_utterance_bytes: int = 960_000
 
     log_level: str = "INFO"
+
+    # Optional token pin: when set, only this device token may open a session
+    # (prototype-grade shared secret for the docker check; empty = accept any
+    # well-formed 64-hex token).
+    device_token: str = "" 
