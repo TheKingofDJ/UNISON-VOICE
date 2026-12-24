@@ -43,7 +43,6 @@ docs/*.pdf
 docs/*.extracted.txt
 docs/compliance.md
 docs/Architecture V3*.md
-brand/
 logo.jpg
 
 # --- OS / tooling noise ---
@@ -72,8 +71,7 @@ dist/
 *.iml
 coverage/
 
-# Brand assets are Notion copies; supplied locally, never committed
-client/assets/brand/
+# NOTE: brand assets are temporarily committed for the handover; clean before release.
 
 # Generated mockup screenshots (local review artifacts)
 client/mockups/
