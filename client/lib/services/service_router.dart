@@ -22,6 +22,7 @@ class ServiceRouter implements ServiceRouterProtocol {
     required SpeechTranslationService offline,
     required ConnectivityProbe connectivity,
     required Duration ackTimeout,
+    this.deviceToken = '',
   })  : _cloud = cloud,
         _offline = offline,
         _connectivity = connectivity,
@@ -31,6 +32,11 @@ class ServiceRouter implements ServiceRouterProtocol {
   final SpeechTranslationService _offline;
   final ConnectivityProbe _connectivity;
   final Duration _ackTimeout;
+
+  /// Device token for session_start; injected once onboarding exists.
+  final String deviceToken;
+
+  String get _deviceToken => deviceToken;
 
   final List<Uint8List> _shadow = [];
   bool _cloudActive = false;
@@ -44,10 +50,19 @@ class ServiceRouter implements ServiceRouterProtocol {
     if (_cloudActive) _cloud.addFrame(pcm);
   }
 
-  Future<SpeechTranslationService> selectForSession({required bool cloudConsent}) async {
-    if (!cloudConsent) return _offline;
-    return await _connectivity.isOnline() ? _cloud : _offline;
+  /// Selects the engine for this session and starts it with the session
+  /// config (consent gate, connectivity check).
+  @override
+  Future<void> startSession({required bool cloudConsent}) async {
+    final online = cloudConsent && await _connectivity.isOnline();
+    final selected = online ? _cloud : _offline;
+    await selected.start(_configFor(selected));
   }
+
+  SessionConfig _configFor(SpeechTranslationService service) => SessionConfig(
+        deviceToken: _deviceToken,
+        cloudConsent: identical(service, _cloud),
+      );
 
   /// Completes the current utterance: cloud with ACK guard, offline fallback.
   Future<RoutedUtterance> completeUtterance({required bool cloudConsent}) async {

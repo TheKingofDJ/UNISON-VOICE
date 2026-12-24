@@ -6,7 +6,8 @@ import 'service_router.dart';
 /// Narrow interface the UI controller depends on; lets widget tests stub the
 /// router without touching connectivity or sockets.
 abstract interface class ServiceRouterProtocol {
-  Future<SpeechTranslationService> selectForSession({required bool cloudConsent});
+  /// Selects the engine for this session and starts it.
+  Future<void> startSession({required bool cloudConsent});
   void recordFrame(Uint8List pcm);
   Future<RoutedUtterance> completeUtterance({required bool cloudConsent});
   int get shadowBufferLength;

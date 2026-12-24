@@ -36,15 +36,17 @@ class TalkController extends ChangeNotifierBase {
       _pending?.future ?? Future.value(const TranscriptResult(raw: '', normalized: '', candidates: [], confidence: 0, prefetchedWav: null));
 
   Future<void> startListening() async {
+    if (_state == TalkState.listening) return;
     _state = TalkState.listening;
     notifyListeners();
-    await _router.selectForSession(cloudConsent: _cloudConsent);
     // Simulated capture: real mic wiring (record + Silero VAD) is injected in
     // the platform integration phase; the UI contract is amplitude frames.
     final random = Random(7);
     // First frame lands immediately so the waveform starts without dead time.
     _router.recordFrame(Uint8List.fromList(List.generate(3200, (_) => random.nextInt(256))));
     _amplitudes.add(0.3 + random.nextDouble() * 0.6);
+    notifyListeners();
+    await _router.startSession(cloudConsent: _cloudConsent);
     for (var i = 0; i < 6; i++) {
       _frameTimerDisposers.add(Timer(Duration(milliseconds: 40 + i * 10), () {
         final frame = Uint8List.fromList(List.generate(3200, (_) => random.nextInt(256)));
@@ -55,8 +57,10 @@ class TalkController extends ChangeNotifierBase {
     }
   }
 
-  /// Release of the hold-to-talk button: end of utterance.
+  /// Release of the hold-to-talk button: end of utterance. Idempotent —
+  /// a second trigger (button + long-press end) must not restart processing.
   void stopListening() {
+    if (_state != TalkState.listening) return;
     for (final timer in _frameTimerDisposers) {
       timer.cancel();
     }

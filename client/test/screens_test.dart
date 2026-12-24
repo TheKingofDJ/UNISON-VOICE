@@ -27,8 +27,7 @@ Widget _wrap(Widget child) => MaterialApp(
 
 class _StubRouter implements ServiceRouterProtocol {
   @override
-  Future<SpeechTranslationService> selectForSession({required bool cloudConsent}) async =>
-      _StubService();
+  Future<void> startSession({required bool cloudConsent}) async {}
 
   @override
   void recordFrame(Uint8List pcm) {}

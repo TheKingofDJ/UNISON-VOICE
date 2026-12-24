@@ -18,7 +18,8 @@ class _WebHealthProbe implements ConnectivityProbe {
     try {
       final request = await html.HttpRequest.request(healthUrl.toString());
       return request.status == 200 && request.responseText!.contains('"ok"');
-    } on Exception {
+    } catch (_) {
+      // Any failure (incl. non-Exception rejections) means offline.
       return false;
     }
   }

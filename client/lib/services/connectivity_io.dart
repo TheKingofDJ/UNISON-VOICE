@@ -21,7 +21,8 @@ class _IoHealthProbe implements ConnectivityProbe {
       final body = await response.transform(utf8.decoder).join();
       client.close();
       return response.statusCode == 200 && body.contains('"ok"');
-    } on Exception {
+    } catch (_) {
+      // Any failure (incl. non-Exception rejections) means offline.
       return false;
     }
   }

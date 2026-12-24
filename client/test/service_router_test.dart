@@ -56,8 +56,9 @@ void main() {
       connectivity: _FakeConnectivity(true),
       ackTimeout: const Duration(milliseconds: 50),
     );
-    final selected = await router.selectForSession(cloudConsent: false);
-    expect(selected, same(offline));
+    await router.startSession(cloudConsent: false);
+    expect(offline.started, 1);
+    expect(cloud.started, 0);
   });
 
   test('consent plus connectivity selects cloud', () async {
@@ -69,8 +70,9 @@ void main() {
       connectivity: _FakeConnectivity(true),
       ackTimeout: const Duration(milliseconds: 50),
     );
-    final selected = await router.selectForSession(cloudConsent: true);
-    expect(selected, same(cloud));
+    await router.startSession(cloudConsent: true);
+    expect(cloud.started, 1);
+    expect(offline.started, 0);
   });
 
   test('consent but offline network selects offline', () async {
@@ -82,7 +84,9 @@ void main() {
       connectivity: _FakeConnectivity(false),
       ackTimeout: const Duration(milliseconds: 50),
     );
-    expect(await router.selectForSession(cloudConsent: true), same(offline));
+    await router.startSession(cloudConsent: true);
+    expect(offline.started, 1);
+    expect(cloud.started, 0);
   });
 
   test('cloud timeout falls back to offline with the shadowed frames', () async {

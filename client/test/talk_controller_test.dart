@@ -16,8 +16,7 @@ class _StubRouter implements ServiceRouterProtocol {
   int completed = 0;
 
   @override
-  Future<SpeechTranslationService> selectForSession({required bool cloudConsent}) async =>
-      _StubService();
+  Future<void> startSession({required bool cloudConsent}) async {}
 
   @override
   void recordFrame(Uint8List pcm) => frames++;

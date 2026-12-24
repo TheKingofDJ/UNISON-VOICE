@@ -83,9 +83,11 @@ class _TalkScreenState extends State<TalkScreen> {
               ),
             ),
             _QuickPhrasesRow(),
+            const SizedBox(height: 12),
             _TalkButton(
               label: l10n.holdToTalk,
               listening: controller.state == TalkState.listening,
+              busy: controller.state == TalkState.processing,
               onStart: controller.state == TalkState.idle ? controller.startListening : null,
               onStop: controller.state == TalkState.listening ? controller.stopListening : null,
             ),
@@ -164,10 +166,10 @@ class _WaveformPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (amplitudes.isEmpty) {
-      // Idle: flat brand baseline.
+      // Idle: flat brand baseline, clearly visible.
       final paint = Paint()
-        ..color = color.withValues(alpha: 0.4)
-        ..strokeWidth = 3
+        ..color = color.withValues(alpha: 0.7)
+        ..strokeWidth = 4
         ..strokeCap = StrokeCap.round;
       canvas.drawLine(Offset(0, size.height / 2), Offset(size.width, size.height / 2), paint);
       return;
@@ -260,12 +262,14 @@ class _TalkButton extends StatelessWidget {
   const _TalkButton({
     required this.label,
     required this.listening,
+    required this.busy,
     required this.onStart,
     required this.onStop,
   });
 
   final String label;
   final bool listening;
+  final bool busy;
   final Future<void> Function()? onStart;
   final VoidCallback? onStop;
 
@@ -273,24 +277,27 @@ class _TalkButton extends StatelessWidget {
   Widget build(BuildContext context) {
     // Hold-to-talk: press-and-hold or tap-to-start/tap-to-stop (Z-27).
     // Both paths are explicit buttons — no gesture-only actions.
+    // While processing the button is disabled so no state is ambiguous.
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 32),
       child: GestureDetector(
-        onLongPressStart: onStart == null ? null : (_) => onStart!(),
-        onLongPressEnd: onStop == null ? null : (_) => onStop!(),
+        onLongPressStart: onStart == null || busy ? null : (_) => onStart!(),
+        onLongPressEnd: onStop == null || busy ? null : (_) => onStop!(),
         child: SizedBox(
           width: double.infinity,
           height: 96,
           child: FilledButton.icon(
             style: FilledButton.styleFrom(
               backgroundColor: listening ? Theme.of(context).colorScheme.error : null,
+              disabledBackgroundColor:
+                  listening ? Theme.of(context).colorScheme.error : null,
             ),
             icon: Icon(listening ? Icons.stop : Icons.mic, size: 36),
             label: Text(
               listening ? AppLocalizations.of(context)!.stop : label,
               style: const TextStyle(fontSize: 20),
             ),
-            onPressed: listening ? onStop : () async => onStart?.call(),
+            onPressed: busy ? null : (listening ? onStop : () async => onStart?.call()),
           ),
         ),
       ),
