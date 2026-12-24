@@ -49,9 +49,8 @@ cd UNISON-VOICE
 cd server; python -m venv .venv; .venv\Scripts\pip install -r requirements.txt
 .venv\Scripts\python -m pytest tests -q          # expect 36 passed
 .venv\Scripts\python -m uvicorn app.main:app --port 8000 --no-access-log
-# Client (needs Flutter SDK 3.50.x; brand assets are NOT in git — get them from Ayush)
+# Client (needs Flutter SDK 3.50.x; brand assets are committed under client/assets/brand/)
 cd ..\client
-# copy icon.png / logo-light-bg.png / logo-dark-bg.png into assets/brand/ first
 flutter pub get; flutter test                    # expect 54+ passed
 flutter run -d chrome                            # web demo, talks to ws://localhost:8000
 ```
