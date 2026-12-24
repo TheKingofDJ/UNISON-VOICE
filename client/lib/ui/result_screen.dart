@@ -1,17 +1,19 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/speech_translation_service.dart';
-import '../theme/app_theme.dart';
-import '../theme/brand.dart';
+import '../theme/motion.dart';
 import 'brand_app_bar.dart';
 
 /// Output modes (Z-06):
 /// 1. Direct — plays at once, always-visible Stop (Z-20).
 /// 2. Review (default) — no audio before the user taps Speak.
 /// 3. Display only — large text, no sound.
+/// Motion: normalized sentence first (hero), candidates stagger in (40 ms),
+/// confidence bar fills (300 ms). Reduce-motion: everything at once.
 /// The pre-fetched WAV is held silently in RAM; Cancel discards it unplayed.
 class ResultScreen extends StatefulWidget {
   const ResultScreen({
@@ -37,6 +39,7 @@ enum OutputMode { direct, review, displayOnly }
 
 class _ResultScreenState extends State<ResultScreen> {
   bool _speaking = false;
+  bool _reduceMotion = false;
 
   @override
   void initState() {
@@ -60,6 +63,7 @@ class _ResultScreenState extends State<ResultScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final result = widget.result;
+    _reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? _reduceMotion;
 
     return Scaffold(
       appBar: BrandAppBar(
@@ -79,7 +83,7 @@ class _ResultScreenState extends State<ResultScreen> {
                   Text(result.raw, style: Theme.of(context).textTheme.bodyMedium),
                   const SizedBox(height: 16),
                   Text(l10n.normalizedLabel, style: Theme.of(context).textTheme.bodySmall),
-                  // Mode 3: large display text.
+                  // Mode 3: large display text. Hero: appears first.
                   Text(
                     result.normalized,
                     style: widget.mode == OutputMode.displayOnly
@@ -92,10 +96,15 @@ class _ResultScreenState extends State<ResultScreen> {
                       Text('${l10n.confidenceLabel}: ',
                           style: Theme.of(context).textTheme.bodySmall),
                       Expanded(
-                        child: LinearProgressIndicator(
-                          value: result.confidence,
-                          minHeight: 8,
-                          borderRadius: BorderRadius.circular(4),
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0, end: result.confidence),
+                          duration: _reduceMotion ? Duration.zero : Motion.page,
+                          curve: Motion.curve,
+                          builder: (context, value, _) => LinearProgressIndicator(
+                            value: value,
+                            minHeight: 8,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
                         ),
                       ),
                     ],
@@ -115,16 +124,19 @@ class _ResultScreenState extends State<ResultScreen> {
                 separatorBuilder: (_, __) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
                   final selected = index == 0;
-                  return OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      side: selected
-                          ? BorderSide(color: Theme.of(context).colorScheme.primary, width: 2)
-                          : null,
-                    ),
-                    onPressed: widget.mode == OutputMode.displayOnly ? null : () => _speak(index),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(result.candidates[index]),
+                  return _StaggerIn(
+                    delay: _reduceMotion ? Duration.zero : Motion.staggerStep * index,
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        side: selected
+                            ? BorderSide(color: Theme.of(context).colorScheme.primary, width: 2)
+                            : null,
+                      ),
+                      onPressed: widget.mode == OutputMode.displayOnly ? null : () => _speak(index),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(result.candidates[index]),
+                      ),
                     ),
                   );
                 },
@@ -161,6 +173,49 @@ class _ResultScreenState extends State<ResultScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Staggered entrance: fade + 12 px rise, 220 ms, easeOutCubic.
+class _StaggerIn extends StatefulWidget {
+  const _StaggerIn({required this.delay, required this.child});
+  final Duration delay;
+  final Widget child;
+
+  @override
+  State<_StaggerIn> createState() => _StaggerInState();
+}
+
+class _StaggerInState extends State<_StaggerIn> {
+  bool _visible = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(widget.delay, () {
+      if (mounted) setState(() => _visible = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: _visible ? 1 : 0),
+      duration: Motion.state,
+      curve: Motion.curve,
+      builder: (context, value, child) => Opacity(
+        opacity: value,
+        child: Transform.translate(offset: Offset(0, 12 * (1 - value)), child: child),
+      ),
+      child: widget.child,
     );
   }
 }
