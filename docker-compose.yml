@@ -1,0 +1,82 @@
+# Unison Voice dual-profile stack.
+# cpu: local development with fake AI services (this build).
+# gpu: Architecture v3 real-model profile (reference for the AI team).
+services:
+  api-cpu:
+    profiles: ["cpu"]
+    build: ./server
+    container_name: unison-voice-api-cpu
+    ports:
+      - "8000:8000"
+    environment:
+      - ASR_BACKEND=fake
+      - NORMALIZER_BACKEND=fake
+      - TTS_BACKEND=fake
+      - LOG_LEVEL=INFO
+    ulimits:
+      core: 0
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
+    restart: unless-stopped
+
+  # --- Architecture v3 GPU profile (real models; not used by the fake build) ---
+  api-gpu:
+    profiles: ["gpu"]
+    build: ./server
+    container_name: unison-voice-api-gpu
+    ports:
+      - "8000:8000"
+    environment:
+      - ASR_BACKEND=faster-whisper
+      - NORMALIZER_BACKEND=vllm
+      - TTS_BACKEND=piper
+      - WHISPER_DEVICE=cuda
+      - WHISPER_COMPUTE_TYPE=float16
+      - WHISPER_MODEL=large-v3-turbo
+      - LLM_ENABLED=true
+      - LLM_BASE_URL=http://llm:8001/v1
+      - LLM_MODEL=Qwen/Qwen2.5-7B-Instruct-FP8-Dynamic
+    depends_on:
+      - llm
+    ulimits:
+      core: 0
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
+    volumes:
+      - ./models/piper:/models/piper:ro
+      - whisper_cache:/home/appuser/.cache
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  llm:
+    profiles: ["gpu"]
+    image: vllm/vllm-openai:latest
+    container_name: unison-voice-llm
+    command: >
+      --model Qwen/Qwen2.5-7B-Instruct-FP8-Dynamic
+      --kv-cache-dtype fp8
+      --enable-prefix-caching
+      --gpu-memory-utilization 0.58
+      --max-model-len 2048
+      --port 8001
+      --disable-log-requests
+    ulimits:
+      core: 0
+    volumes:
+      - llm_cache:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+volumes:
+  whisper_cache:
+  llm_cache:
