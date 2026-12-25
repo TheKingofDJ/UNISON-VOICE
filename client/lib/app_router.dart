@@ -11,6 +11,7 @@ import 'controller/locale_controller.dart';
 import 'services/local_store.dart';
 import 'services/profile_store.dart';
 import 'services/session.dart';
+import 'services/wav_player.dart';
 import 'ui/glossary_screen.dart';
 import 'ui/home_shell.dart';
 import 'ui/result_screen.dart';
@@ -21,17 +22,19 @@ import 'ui/talk_screen.dart';
 /// Flutter (no reload, no state loss) and every non-Talk screen has a
 /// visible back button.
 class AppScope extends StatefulWidget {
-  const AppScope({super.key, this.store, this.consent, this.locale});
+  const AppScope({super.key, this.store, this.consent, this.locale, this.player});
 
   final LocalStore? store;
   final ConsentController? consent;
   final LocaleController? locale;
+  final WavPlayer? player;
 
   @override
   State<AppScope> createState() => _AppScopeState();
 }
 
 class _AppScopeState extends State<AppScope> {
+  late final WavPlayer player = widget.player ?? AudioplayersWavPlayer();
   LocalStore? _store;
   ConsentController? _consent;
   LocaleController? _locale;

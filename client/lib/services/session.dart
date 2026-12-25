@@ -3,6 +3,7 @@ import 'cloud_service.dart';
 import 'connectivity.dart';
 import 'offline_service.dart';
 import 'phrase_matcher.dart';
+import 'record_capture.dart';
 import 'service_router.dart';
 import 'system_voice_tts.dart';
 
@@ -33,5 +34,5 @@ TalkController defaultTalkController({bool cloudConsent = true}) {
     connectivity: buildProbe(Uri.parse('http://$_serverHost/health')),
     ackTimeout: const Duration(milliseconds: 1200), // v3 ACK guard (configurable)
   );
-  return TalkController(router: router, cloudConsent: cloudConsent);
+  return TalkController(router: router, cloudConsent: cloudConsent, capture: RecordAudioCapture());
 }

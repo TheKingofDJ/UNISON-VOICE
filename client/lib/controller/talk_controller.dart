@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
+import '../services/audio_capture.dart';
+import '../services/vad_endpoint.dart';
+
 import '../services/service_router.dart';
 import '../services/service_router_protocol.dart';
 import '../services/speech_translation_service.dart';
@@ -15,12 +18,19 @@ class TalkController extends ChangeNotifierBase {
     required ServiceRouterProtocol router,
     required bool cloudConsent,
     this.simulateError = false,
+    AudioCapture? capture,
   })  : _router = router,
-        _cloudConsent = cloudConsent;
+        _cloudConsent = cloudConsent,
+        _capture = capture;
 
   final ServiceRouterProtocol _router;
   final bool _cloudConsent;
   final bool simulateError;
+
+  /// Real mic capture; null keeps the synthetic source (tests, web demo
+  /// without microphone permission).
+  final AudioCapture? _capture;
+  StreamSubscription<void>? _captureSub;
 
   TalkState _state = TalkState.idle;
   TranscriptResult? _result;
@@ -56,6 +66,20 @@ class TalkController extends ChangeNotifierBase {
     if (_state == TalkState.listening) return;
     _state = TalkState.listening;
     notifyListeners();
+    await _router.startSession(cloudConsent: _cloudConsent);
+
+    final capture = _capture;
+    if (capture != null) {
+      // Real mic: every PCM frame goes to the router (shadow buffer + engine)
+      // and its RMS drives the waveform.
+      _captureSub = (await _streamCapture(capture)).listen((frame) {
+        _router.recordFrame(frame);
+        _amplitudes.add(amplitudeOfPcm(frame));
+        notifyListeners();
+      });
+      return;
+    }
+
     // Simulated capture: real mic wiring (record + Silero VAD) is injected in
     // the platform integration phase; the UI contract is amplitude frames.
     final random = Random(7);
@@ -63,7 +87,6 @@ class TalkController extends ChangeNotifierBase {
     _router.recordFrame(Uint8List.fromList(List.generate(3200, (_) => random.nextInt(256))));
     _amplitudes.add(0.3 + random.nextDouble() * 0.6);
     notifyListeners();
-    await _router.startSession(cloudConsent: _cloudConsent);
     for (var i = 0; i < 6; i++) {
       _frameTimerDisposers.add(Timer(Duration(milliseconds: 40 + i * 10), () {
         final frame = Uint8List.fromList(List.generate(3200, (_) => random.nextInt(256)));
@@ -82,6 +105,8 @@ class TalkController extends ChangeNotifierBase {
       timer.cancel();
     }
     _frameTimerDisposers.clear();
+    _captureSub?.cancel();
+    _captureSub = null;
     _state = TalkState.processing;
     notifyListeners();
     _pending = Completer<TranscriptResult>();
@@ -105,6 +130,16 @@ class TalkController extends ChangeNotifierBase {
       _pending!.completeError(e);
     }
     notifyListeners();
+  }
+
+  Stream<Uint8List> _streamCapture(AudioCapture capture) async* {
+    // AudioCapture pushes via callback; bridge it into a stream so the
+    // subscription lifecycle stays in one place.
+    final controller = StreamController<Uint8List>();
+    await capture.start(controller.add);
+    await for (final frame in controller.stream) {
+      yield frame;
+    }
   }
 
   /// User picked a candidate / confirmed; returns the text to speak.
@@ -131,6 +166,7 @@ class TalkController extends ChangeNotifierBase {
     for (final timer in _frameTimerDisposers) {
       timer.cancel();
     }
+    _captureSub?.cancel();
     super.dispose();
   }
 }
