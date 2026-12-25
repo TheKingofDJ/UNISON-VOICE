@@ -171,3 +171,22 @@ class TestSessions:
             })
             response = https_client.get("/auth/me")  # cookie jar resends it
             assert response.status_code == 200
+
+
+class TestSelfDeletion:
+    def test_delete_me_requires_password_and_cascades(self, client, accounts):
+        result = signup(client, accounts)
+        token = result.json()["session_token"]
+        headers = {"X-Session-Token": token}
+
+        wrong = client.post("/auth/me/delete", headers=headers, json={"password": "Falsch!12345678"})
+        assert wrong.status_code == 401
+
+        ok = client.post("/auth/me/delete", headers=headers, json={"password": "GutesPasswort!23"})
+        assert ok.status_code == 200
+        assert accounts.get_user("pilot01") is None
+        me = client.get("/auth/me", headers=headers)
+        assert me.status_code == 401
+        # Pseudonymous tombstone.
+        audit_text = str(accounts.audit_entries())
+        assert "pilot01" not in audit_text

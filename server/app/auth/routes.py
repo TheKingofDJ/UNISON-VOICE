@@ -121,6 +121,19 @@ def create_auth_router(store) -> APIRouter:
         store.set_admin_verified(request.state.session_token)
         return {"admin_verified": True}
 
+    @router.post("/me/delete")
+    def delete_me(body: dict, request: Request):
+        user = _require_user(request)
+        stored = user["password_hash"]
+        if not verify_password(stored, body.get("password") or ""):
+            raise HTTPException(status_code=401, detail="invalid_credentials")
+        store.revoke_all_sessions(user["id"])
+        store.mark_invitation_reissuable(user["username"])
+        store.delete_user(user["id"])
+        # Pseudonymous tombstone: no username in the audit trail.
+        store.audit("account_deleted", "user", "self-service deletion confirmed by password")
+        return {"deleted": True}
+
     @router.post("/reset")
     def reset(body: dict):
         username = (body.get("username") or "").strip()
