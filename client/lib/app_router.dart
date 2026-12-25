@@ -16,6 +16,7 @@ import 'services/auth_service.dart';
 import 'services/session.dart';
 import 'services/wav_player.dart';
 import 'ui/glossary_screen.dart';
+import 'ui/intro_splash.dart';
 import 'ui/home_shell.dart';
 import 'ui/result_screen.dart';
 import 'ui/settings_screen.dart';
@@ -198,6 +199,8 @@ class _AppScopeState extends State<AppScope> {
       theme: AppTheme.light(),
       locale: _localeOrNull,
       routerConfig: router,
+      builder: (context, child) =>
+          IntroSplash(child: child ?? const SizedBox.shrink()),
       localizationsDelegates: const [
         AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,

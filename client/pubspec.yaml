@@ -25,6 +25,7 @@ dependencies:
   sqflite_common_ffi: ^2.4.8
   audioplayers: ^6.8.1
   http: ^1.7.0
+  video_player: ^2.14.1
 
 dev_dependencies:
   flutter_test:
@@ -37,6 +38,7 @@ flutter:
 
   assets:
     - assets/brand/icon.png
+    - assets/video/logo-entre.mp4
 
   fonts:
     - family: Manrope
