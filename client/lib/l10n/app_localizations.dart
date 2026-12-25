@@ -592,6 +592,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Meine Daten ansehen, exportieren, löschen'**
   String get myData;
+
+  /// No description provided for @offlineCenterHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Offline: Tippen und halten funktioniert weiterhin.'**
+  String get offlineCenterHint;
 }
 
 class _AppLocalizationsDelegate

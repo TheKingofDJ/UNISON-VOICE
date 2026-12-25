@@ -39,6 +39,9 @@ class _StubRouter implements ServiceRouterProtocol {
   Future<Uint8List?> synthesize(String text) async => null;
 
   @override
+  String? get liveHeardText => null;
+
+  @override
   int get shadowBufferLength => 0;
 }
 
@@ -61,7 +64,9 @@ class _StubService implements SpeechTranslationService {
 
 void main() {
   testWidgets('home shows the brand logo above the wordmark', (tester) async {
-    await tester.pumpWidget(AppScope());
+    await tester.pumpWidget(AppScope(store: InMemoryLocalStore()));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     final image = find.byType(Image).first;
     expect(image, findsOneWidget);
     expect(tester.widget<Image>(image).image, isNotNull);
@@ -81,6 +86,7 @@ void main() {
         );
     final controller = TalkController(router: _StubRouter(), cloudConsent: true);
     await tester.pumpWidget(wrap(TalkScreen(controller: controller, onResult: () {})));
+    await tester.pumpAndSettle();
     expect(find.byType(BrandAppBar), findsOneWidget);
     expect(find.byType(Image), findsOneWidget);
 

@@ -269,4 +269,8 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get myData => 'Meine Daten ansehen, exportieren, löschen';
+
+  @override
+  String get offlineCenterHint =>
+      'Offline: Tippen und halten funktioniert weiterhin.';
 }

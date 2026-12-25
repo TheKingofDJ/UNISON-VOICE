@@ -267,4 +267,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get myData => 'View, export, delete my data';
+
+  @override
+  String get offlineCenterHint => 'Offline: Tap and hold still works.';
 }

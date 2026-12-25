@@ -11,5 +11,9 @@ abstract interface class ServiceRouterProtocol {
   void recordFrame(Uint8List pcm);
   Future<RoutedUtterance> completeUtterance({required bool cloudConsent});
   Future<Uint8List?> synthesize(String text);
+
+  /// Live transcript while speech is detected; null when nothing is heard.
+  String? get liveHeardText;
+
   int get shadowBufferLength;
 }

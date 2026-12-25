@@ -70,25 +70,28 @@ class _HomeShellState extends State<HomeShell> {
           children: [
             Image.asset('assets/brand/icon.png', height: 96, fit: BoxFit.contain),
             const SizedBox(height: 8),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  'UNISON',
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    'UNISON',
                   style: Theme.of(context).textTheme.headlineLarge?.copyWith(letterSpacing: 6),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  'VOICE',
-                  style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                        fontWeight: FontWeight.w300,
-                        letterSpacing: 6,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                ),
-              ],
+                  Text(
+                    'VOICE',
+                    style: Theme.of(context).textTheme.headlineLarge?.copyWith(
+                          fontWeight: FontWeight.w300,
+                          letterSpacing: 6,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 16),
             // Locale-safe claim: no string surgery (the split broke in English).
@@ -97,19 +100,19 @@ class _HomeShellState extends State<HomeShell> {
             FilledButton.icon(
               icon: const Icon(Icons.mic, size: 32),
               label: Text(l10n.talkTitle, style: const TextStyle(fontSize: 20)),
-              onPressed: () => context.go('/talk'),
+              onPressed: () => context.push('/talk'),
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
               icon: const Icon(Icons.book_outlined),
               label: Text(l10n.navGlossary),
-              onPressed: () => context.go('/words'),
+              onPressed: () => context.push('/words'),
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
               icon: const Icon(Icons.settings_outlined),
               label: Text(l10n.navSettings),
-              onPressed: () => context.go('/settings'),
+              onPressed: () => context.push('/settings'),
             ),
           ],
         ),

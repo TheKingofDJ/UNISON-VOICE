@@ -8,7 +8,7 @@ class BrandAppBar extends AppBar {
           title: Text(title),
           actions: actions,
           automaticallyImplyLeading: false,
-          leadingWidth: showBack ? 96 : kToolbarHeight,
+          leadingWidth: showBack ? 104 : kToolbarHeight,
           leading: showBack
               ? const _BackWithLogo()
               : const Padding(
@@ -37,10 +37,14 @@ class _BrandIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Image.asset(
-      'assets/brand/icon.png',
-      fit: BoxFit.contain,
-      semanticLabel: 'Unison Voice Logo',
+    return SizedBox(
+      width: 34,
+      height: 34,
+      child: Image.asset(
+        'assets/brand/icon.png',
+        fit: BoxFit.contain,
+        semanticLabel: 'Unison Voice Logo',
+      ),
     );
   }
 }

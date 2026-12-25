@@ -29,9 +29,15 @@ class OfflineSpeechTranslationService implements SpeechTranslationService {
 
   final List<String> _rawTranscripts = [];
 
+  /// Live transcript while listening (speech detected); null before speech.
+  /// The real whisper.cpp binding will stream partial hypotheses here.
+  String? _liveTranscript;
+  String? get liveTranscript => _liveTranscript;
+
   @override
   Future<void> start(SessionConfig cfg) async {
     _rawTranscripts.clear();
+    _liveTranscript = null;
   }
 
   @override
@@ -39,6 +45,7 @@ class OfflineSpeechTranslationService implements SpeechTranslationService {
     // The fake ASR derives its transcript from frame content; the real
     // whisper.cpp binding will accumulate audio here instead.
     _rawTranscripts.add('frame${_rawTranscripts.length}');
+    _liveTranscript = _asr.transcribe(_rawTranscripts.length);
   }
 
   @override

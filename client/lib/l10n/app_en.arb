@@ -82,5 +82,6 @@
   "controlSection": "CONTROL",
   "languageValue": "Deutsch ▾",
   "consentStateActive": "Currently allowed: cloud processing, storing",
-  "myData": "View, export, delete my data"
+  "myData": "View, export, delete my data",
+  "offlineCenterHint": "Offline: Tap and hold still works."
 }

@@ -82,5 +82,6 @@
   "controlSection": "BEDIENUNG",
   "languageValue": "Deutsch ▾",
   "consentStateActive": "Aktuell erlaubt: Cloud-Verarbeitung, Speichern",
-  "myData": "Meine Daten ansehen, exportieren, löschen"
+  "myData": "Meine Daten ansehen, exportieren, löschen",
+  "offlineCenterHint": "Offline: Tippen und halten funktioniert weiterhin."
 }

@@ -9,6 +9,7 @@ import 'controller/consent_controller.dart';
 import 'controller/talk_controller.dart';
 import 'controller/locale_controller.dart';
 import 'services/local_store.dart';
+import 'services/profile_store.dart';
 import 'services/session.dart';
 import 'ui/glossary_screen.dart';
 import 'ui/home_shell.dart';
@@ -31,74 +32,44 @@ class AppScope extends StatefulWidget {
 }
 
 class _AppScopeState extends State<AppScope> {
-  late final LocalStore store = widget.store ?? InMemoryLocalStore();
-  late final ConsentController consent = widget.consent ?? ConsentController(store);
-  late final LocaleController locale = widget.locale ?? LocaleController(store);
+  LocalStore? _store;
+  ConsentController? _consent;
+  LocaleController? _locale;
   TalkController? _activeTalk;
+  Object? _storeError;
 
-  late final GoRouter router = GoRouter(
-    initialLocation: '/',
-    routes: [
-      GoRoute(path: '/', builder: (context, state) => _root()),
-      GoRoute(path: '/words', builder: (context, state) => GlossaryScreen(store: store)),
-      GoRoute(
-        path: '/settings',
-        builder: (context, state) => SettingsScreen(store: store, consent: consent, locale: locale),
-      ),
-      GoRoute(path: '/talk', builder: (context, state) => _talk()),
-      GoRoute(
-        path: '/result',
-        builder: (context, state) {
-          final talk = _activeTalk!;
-          final result = talk.result!;
-          final mode = switch (talk.outputMode) {
-            'direct' => OutputMode.direct,
-            'display' => OutputMode.displayOnly,
-            _ => OutputMode.review, // mode 2 is the default (Z-06)
-          };
-          return ResultScreen(
-            result: result,
-            mode: mode,
-            onSpeak: (text) async {
-              // v2.1 round trip: synthesize only after the user confirmed.
-              await talk.synthesize(text);
-              // Playback integration lands with the platform audio phase.
-            },
-            onCancel: () => router.pop(),
-            onBack: () => router.pop(),
-          );
-        },
-      ),
-    ],
-  );
+  LocalStore get store => _store ?? (throw StateError('store not ready'));
+  ConsentController get consent => _consent ?? (throw StateError('store not ready'));
+  LocaleController get locale => _locale ?? (throw StateError('store not ready'));
 
-  Widget _root() => HomeShell(store: store, consent: consent, locale: locale);
-
-  Widget _talk() {
-    final controller = defaultTalkController(cloudConsent: consent.cloudAllowed);
-    _activeTalk = controller;
-    return TalkScreen(
-      controller: controller,
-      onResult: () {
-        if (controller.result == null) return;
-        // Push via the router reference: the captured builder context is not
-        // guaranteed to resolve GoRouter after route rebuilds.
-        router.push('/result');
-      },
-    );
-  }
+  GoRouter? _router;
+  GoRouter get router => _router ??= _buildRouter();
 
   @override
   void initState() {
     super.initState();
-    locale
-      ..load()
-      ..addListener(_onLocaleChanged);
+    _initStore();
+  }
+
+  Future<void> _initStore() async {
+    try {
+      final opened = widget.store ?? await ProfileStoreFactory().open();
+      if (!mounted) return;
+      setState(() {
+        _store = opened;
+        _consent = widget.consent ?? ConsentController(opened);
+        _locale = widget.locale ?? LocaleController(opened);
+      });
+      await _locale!.load();
+      _locale!.addListener(_onLocaleChanged);
+    } catch (e) {
+      if (mounted) setState(() => _storeError = e);
+    }
   }
 
   @override
   void dispose() {
-    locale.removeListener(_onLocaleChanged);
+    _locale?.removeListener(_onLocaleChanged);
     super.dispose();
   }
 
@@ -106,17 +77,89 @@ class _AppScopeState extends State<AppScope> {
     if (mounted) setState(() {});
   }
 
-  Locale? get _locale => switch (locale.language) {
+  Locale? get _localeOrNull => switch (locale.language) {
         'de' => const Locale('de'),
         'en' => const Locale('en'),
         _ => null,
       };
 
+  GoRouter _buildRouter() {
+    return GoRouter(
+      initialLocation: '/',
+      routes: [
+        GoRoute(path: '/', builder: (context, state) => _root()),
+        GoRoute(path: '/words', builder: (context, state) => GlossaryScreen(store: store)),
+        GoRoute(
+          path: '/settings',
+          builder: (context, state) => SettingsScreen(store: store, consent: consent, locale: locale),
+        ),
+        GoRoute(path: '/talk', builder: (context, state) => _talk()),
+        GoRoute(
+          path: '/result',
+          builder: (context, state) {
+            final talk = _activeTalk!;
+            final result = talk.result!;
+            final mode = switch (talk.outputMode) {
+              'direct' => OutputMode.direct,
+              'display' => OutputMode.displayOnly,
+              _ => OutputMode.review, // mode 2 is the default (Z-06)
+            };
+            return ResultScreen(
+              result: result,
+              mode: mode,
+              onSpeak: (text) async {
+                // v2.1 round trip: synthesize only after the user confirmed.
+                await talk.synthesize(text);
+                // Playback integration lands with the platform audio phase.
+              },
+              onCancel: () => router.pop(),
+              onBack: () => router.pop(),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _root() => HomeShell(store: store, consent: consent, locale: locale);
+
+  /// Reads the stored output mode into the controller before the Talk screen
+  /// mounts (Z-06); review is the default when nothing is stored.
+  Future<TalkController> _makeTalkController() async {
+    final controller = defaultTalkController(cloudConsent: consent.cloudAllowed);
+    controller.outputMode = await store.setting('output_mode') ?? 'review';
+    _activeTalk = controller;
+    return controller;
+  }
+
+  Widget _talk() {
+    return FutureBuilder<TalkController>(
+      future: _makeTalkController(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        return TalkScreen(
+          controller: snapshot.data!,
+          onResult: () {
+            if (snapshot.data!.result == null) return;
+            // Push via the router reference: the captured builder context is
+            // not guaranteed to resolve GoRouter after route rebuilds.
+            router.push('/result');
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_store == null) {
+      return const MaterialApp(home: Scaffold(body: Center(child: CircularProgressIndicator())));
+    }
     return MaterialApp.router(
       theme: AppTheme.light(),
-      locale: _locale,
+      locale: _localeOrNull,
       routerConfig: router,
       localizationsDelegates: const [
         AppLocalizations.delegate,

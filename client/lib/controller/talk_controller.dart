@@ -43,6 +43,12 @@ class TalkController extends ChangeNotifierBase {
   }
 
   List<double> get amplitudes => List.unmodifiable(_amplitudes);
+
+  /// Live transcript while speech is detected (offline engine); null otherwise.
+  String? get heardText {
+    if (_state != TalkState.listening) return null;
+    return _router.liveHeardText;
+  }
   Future<TranscriptResult> get resultFuture =>
       _pending?.future ?? Future.value(const TranscriptResult(raw: '', normalized: '', candidates: [], confidence: 0));
 

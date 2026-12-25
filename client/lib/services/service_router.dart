@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'offline_service.dart';
 import 'service_router_protocol.dart';
 import 'speech_translation_service.dart';
 
@@ -110,6 +111,13 @@ class ServiceRouter implements ServiceRouterProtocol {
   Future<Uint8List?> synthesize(String text) async {
     final service = _active ?? _offline;
     return service.synthesize(text);
+  }
+
+  @override
+  String? get liveHeardText {
+    final service = _active;
+    if (service is! OfflineSpeechTranslationService) return null;
+    return service.liveTranscript;
   }
 
   Future<TranscriptResult> _runOffline() async {

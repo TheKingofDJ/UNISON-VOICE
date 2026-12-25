@@ -77,8 +77,9 @@ class _TalkScreenState extends State<TalkScreen> with SingleTickerProviderStateM
       TalkState.idle => WaveformMode.idle,
     };
 
+    // Offline centre text from the approved mockup replaces the idle hint.
     final statusText = switch (controller.state) {
-      TalkState.idle => l10n.idleHint,
+      TalkState.idle => controller.isOffline ? l10n.offlineCenterHint : l10n.idleHint,
       TalkState.listening => l10n.listening,
       TalkState.processing || TalkState.result => l10n.processing,
       TalkState.error => l10n.errorState,
@@ -313,39 +314,48 @@ class _TalkButtonState extends State<_TalkButton> {
             child: Semantics(
               button: true,
               label: widget.listening ? widget.stopLabel : widget.label,
-              child: SizedBox(
-                width: 96,
-                height: 96,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: widget.listening
-                        ? Theme.of(context).colorScheme.error
-                        : Brand.petrol,
-                    disabledBackgroundColor: widget.listening
-                        ? Theme.of(context).colorScheme.error
-                        : Brand.petrol.withValues(alpha: 0.45),
-                    shape: const CircleBorder(),
-                    padding: EdgeInsets.zero,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 96,
+                    height: 96,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: widget.listening
+                            ? Theme.of(context).colorScheme.error
+                            : Brand.petrol,
+                        disabledBackgroundColor: widget.listening
+                            ? Theme.of(context).colorScheme.error
+                            : Brand.petrol.withValues(alpha: 0.45),
+                        shape: const CircleBorder(),
+                        padding: EdgeInsets.zero,
+                      ),
+                      onPressed: widget.busy
+                          ? null
+                          : (widget.listening ? widget.onStop : () async => widget.onStart?.call()),
+                      child: Icon(
+                        widget.listening ? Icons.stop : Icons.mic,
+                        size: 40,
+                        color: Brand.weiss,
+                      ),
+                    ),
                   ),
-                  onPressed: widget.busy
-                      ? null
-                      : (widget.listening ? widget.onStop : () async => widget.onStart?.call()),
-                  child: Icon(
-                    widget.listening ? Icons.stop : Icons.mic,
-                    size: 40,
-                    color: Brand.weiss,
-                  ),
-                ),
+                  // The label is part of the touch target (Z-07): tapping the
+                  // text starts/stops exactly like the mic itself.
+                  if (!widget.busy)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Text(
+                        widget.listening ? widget.stopLabel : widget.label,
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 15),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
         ),
-        const SizedBox(height: 10),
-        if (!widget.busy)
-          Text(
-            widget.listening ? widget.stopLabel : widget.label,
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 15),
-          ),
       ],
     );
   }

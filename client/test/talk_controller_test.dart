@@ -48,6 +48,9 @@ class _StubRouter implements ServiceRouterProtocol {
   Future<Uint8List?> synthesize(String text) async => null;
 
   @override
+  String? get liveHeardText => null;
+
+  @override
   int get shadowBufferLength => 0;
 }
 

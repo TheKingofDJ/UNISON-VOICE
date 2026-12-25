@@ -292,29 +292,32 @@ class _DeleteAllCard extends StatelessWidget {
         border: Border.all(color: Theme.of(context).colorScheme.error, width: 2),
         borderRadius: BorderRadius.circular(16),
       ),
-      child: ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: Icon(Icons.delete_forever, color: Theme.of(context).colorScheme.error),
-        title: Text(l10n.deleteAllData, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Theme.of(context).colorScheme.error)),
-        onTap: () async {
-          final confirmed = await showDialog<bool>(
-            context: context,
-            builder: (context) => AlertDialog(
-              content: Text(l10n.deleteAllConfirm),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.noKeep)),
-                FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-                  onPressed: () => Navigator.pop(context, true),
-                  child: Text(l10n.yesDelete),
-                ),
-              ],
-            ),
-          );
-          if (confirmed == true) {
-            await onConfirmed();
-          }
-        },
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.delete_forever, color: Theme.of(context).colorScheme.error),
+          title: Text(l10n.deleteAllData, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Theme.of(context).colorScheme.error)),
+          onTap: () async {
+            final confirmed = await showDialog<bool>(
+              context: context,
+              builder: (context) => AlertDialog(
+                content: Text(l10n.deleteAllConfirm),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.noKeep)),
+                  FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+                    onPressed: () => Navigator.pop(context, true),
+                    child: Text(l10n.yesDelete),
+                  ),
+                ],
+              ),
+            );
+            if (confirmed == true) {
+              await onConfirmed();
+            }
+          },
+        ),
       ),
     );
   }
