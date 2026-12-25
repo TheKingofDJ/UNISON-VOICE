@@ -9,12 +9,19 @@ class ConsentController {
   final LocalStore _store;
   bool? _cloud;
   bool? _storeAllowed;
+  bool? _recordings;
+  bool? _shared;
   final List<void Function()> _listeners = [];
 
   bool get cloudAllowed => _cloud ?? false;
   bool get storeAllowed => _storeAllowed ?? false;
+  bool get recordingsAllowed => _recordings ?? false;
 
-  /// False until the user actively decided both boxes.
+  /// Shared-model improvement: the switch stays disabled until the team
+  /// separately approves it (Phase 4 design §2) — always false for now.
+  bool get sharedAllowed => _shared ?? false;
+
+  /// False until the user actively decided both base boxes.
   bool get decided => _cloud != null && _storeAllowed != null;
 
   void addListener(void Function() listener) => _listeners.add(listener);
@@ -23,8 +30,12 @@ class ConsentController {
   Future<void> load() async {
     final cloud = await _store.setting('consent_cloud');
     final store = await _store.setting('consent_store');
+    final recordings = await _store.setting('consent_recordings');
+    final shared = await _store.setting('consent_shared_model');
     _cloud = cloud == null ? null : cloud == 'true';
     _storeAllowed = store == null ? null : store == 'true';
+    _recordings = recordings == null ? null : recordings == 'true';
+    _shared = shared == null ? null : shared == 'true';
     _notify();
   }
 
@@ -40,10 +51,24 @@ class ConsentController {
     _notify();
   }
 
-  /// Withdraw both opt-ins (settings screen). Stays a decided state.
+  Future<void> setRecordingsAllowed(bool allowed) async {
+    _recordings = allowed;
+    await _store.setSetting('consent_recordings', allowed ? 'true' : 'false');
+    _notify();
+  }
+
+  Future<void> setSharedAllowed(bool allowed) async {
+    _shared = allowed;
+    await _store.setSetting('consent_shared_model', allowed ? 'true' : 'false');
+    _notify();
+  }
+
+  /// Withdraw all opt-ins (settings screen). Stays a decided state.
   Future<void> withdrawAll() async {
     await setCloudAllowed(false);
     await setStoreAllowed(false);
+    await setRecordingsAllowed(false);
+    await setSharedAllowed(false);
   }
 
   void _notify() {
