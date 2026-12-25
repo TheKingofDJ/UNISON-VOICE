@@ -105,11 +105,12 @@ void main() {
     expect(find.byType(Image), findsWidgets);
   });
 
-  test('locale controller persists the UI language', () async {
+  test('locale controller persists the UI language; default is German', () async {
     final store = InMemoryLocalStore();
     final controller = LocaleController(store);
     await controller.load();
-    expect(controller.language, 'system');
+    // German is the default UI language whatever the browser locale is.
+    expect(controller.language, 'de');
 
     await controller.setLanguage('en');
     expect(controller.language, 'en');
@@ -124,3 +125,7 @@ void main() {
     expect(() => controller.setLanguage('fr'), throwsA(isA<AssertionError>()));
   });
 }
+
+void _main2() {}
+
+
