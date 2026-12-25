@@ -24,6 +24,7 @@ dependencies:
   sqflite_sqlcipher: ^3.4.1
   sqflite_common_ffi: ^2.4.8
   audioplayers: ^6.8.1
+  http: ^1.7.0
 
 dev_dependencies:
   flutter_test:

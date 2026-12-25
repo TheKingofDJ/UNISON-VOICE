@@ -54,3 +54,17 @@ class DeviceIdentity {
   static String _generate() =>
       List.generate(32, (_) => _random.nextInt(256)).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
 }
+
+/// In-memory key-value store for tests and the web demo.
+class InMemoryKeyValueStore implements KeyValueStore {
+  final Map<String, String> data = {};
+
+  @override
+  Future<String?> read(String key) async => data[key];
+
+  @override
+  Future<void> write(String key, String value) async => data[key] = value;
+
+  @override
+  Future<void> delete(String key) async => data.remove(key);
+}
