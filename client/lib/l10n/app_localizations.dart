@@ -598,6 +598,174 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Offline: Tippen und halten funktioniert weiterhin.'**
   String get offlineCenterHint;
+
+  /// No description provided for @loginTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Anmelden'**
+  String get loginTitle;
+
+  /// No description provided for @signupTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Konto erstellen'**
+  String get signupTitle;
+
+  /// No description provided for @usernameLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Nutzername'**
+  String get usernameLabel;
+
+  /// No description provided for @passwordLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Passwort'**
+  String get passwordLabel;
+
+  /// No description provided for @inviteCodeLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Einladungscode'**
+  String get inviteCodeLabel;
+
+  /// No description provided for @staySignedIn.
+  ///
+  /// In de, this message translates to:
+  /// **'Angemeldet bleiben'**
+  String get staySignedIn;
+
+  /// No description provided for @loginButton.
+  ///
+  /// In de, this message translates to:
+  /// **'Anmelden'**
+  String get loginButton;
+
+  /// No description provided for @signupButton.
+  ///
+  /// In de, this message translates to:
+  /// **'Konto erstellen'**
+  String get signupButton;
+
+  /// No description provided for @noAccount.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch kein Konto? Mit Einladungscode registrieren'**
+  String get noAccount;
+
+  /// No description provided for @haveAccount.
+  ///
+  /// In de, this message translates to:
+  /// **'Schon ein Konto? Anmelden'**
+  String get haveAccount;
+
+  /// No description provided for @adultConfirm.
+  ///
+  /// In de, this message translates to:
+  /// **'Ich bin 18 Jahre oder älter.'**
+  String get adultConfirm;
+
+  /// No description provided for @accountSection.
+  ///
+  /// In de, this message translates to:
+  /// **'KONTO'**
+  String get accountSection;
+
+  /// No description provided for @login.
+  ///
+  /// In de, this message translates to:
+  /// **'Anmelden'**
+  String get login;
+
+  /// No description provided for @logout.
+  ///
+  /// In de, this message translates to:
+  /// **'Abmelden'**
+  String get logout;
+
+  /// No description provided for @deleteAccount.
+  ///
+  /// In de, this message translates to:
+  /// **'Konto löschen'**
+  String get deleteAccount;
+
+  /// No description provided for @deleteAccountConfirm.
+  ///
+  /// In de, this message translates to:
+  /// **'Wirklich das Konto löschen? Alle Daten auf dem Gerät und dem Server werden gelöscht. Das kann nicht zurückgenommen werden.'**
+  String get deleteAccountConfirm;
+
+  /// No description provided for @legalSection.
+  ///
+  /// In de, this message translates to:
+  /// **'RECHTLICHES'**
+  String get legalSection;
+
+  /// No description provided for @impressum.
+  ///
+  /// In de, this message translates to:
+  /// **'Impressum'**
+  String get impressum;
+
+  /// No description provided for @privacyPolicy.
+  ///
+  /// In de, this message translates to:
+  /// **'Datenschutzerklärung'**
+  String get privacyPolicy;
+
+  /// No description provided for @terms.
+  ///
+  /// In de, this message translates to:
+  /// **'Nutzungsbedingungen'**
+  String get terms;
+
+  /// No description provided for @consents.
+  ///
+  /// In de, this message translates to:
+  /// **'Einwilligungen'**
+  String get consents;
+
+  /// No description provided for @draftWatermark.
+  ///
+  /// In de, this message translates to:
+  /// **'ENTWURF — NICHT RECHTSGEPRÜFT'**
+  String get draftWatermark;
+
+  /// No description provided for @authErrorInvalid.
+  ///
+  /// In de, this message translates to:
+  /// **'Ungültige Anmeldedaten.'**
+  String get authErrorInvalid;
+
+  /// No description provided for @authErrorRate.
+  ///
+  /// In de, this message translates to:
+  /// **'Zu viele Versuche. Bitte später noch einmal.'**
+  String get authErrorRate;
+
+  /// No description provided for @authErrorOffline.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Verbindung. Die App funktioniert auch offline.'**
+  String get authErrorOffline;
+
+  /// No description provided for @authErrorInvite.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Einladungscode ist ungültig oder schon benutzt.'**
+  String get authErrorInvite;
+
+  /// No description provided for @authErrorGeneric.
+  ///
+  /// In de, this message translates to:
+  /// **'Das hat nicht funktioniert. Bitte noch einmal versuchen.'**
+  String get authErrorGeneric;
+
+  /// No description provided for @termsVersionRecorded.
+  ///
+  /// In de, this message translates to:
+  /// **'Nutzungsbedingungen (Version {version}) bestätigt am {date}.'**
+  String termsVersionRecorded(Object date, Object version);
 }
 
 class _AppLocalizationsDelegate

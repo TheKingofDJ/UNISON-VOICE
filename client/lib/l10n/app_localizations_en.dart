@@ -270,4 +270,92 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get offlineCenterHint => 'Offline: Tap and hold still works.';
+
+  @override
+  String get loginTitle => 'Log in';
+
+  @override
+  String get signupTitle => 'Create account';
+
+  @override
+  String get usernameLabel => 'Username';
+
+  @override
+  String get passwordLabel => 'Password';
+
+  @override
+  String get inviteCodeLabel => 'Invitation code';
+
+  @override
+  String get staySignedIn => 'Stay signed in';
+
+  @override
+  String get loginButton => 'Log in';
+
+  @override
+  String get signupButton => 'Create account';
+
+  @override
+  String get noAccount => 'No account yet? Sign up with an invitation code';
+
+  @override
+  String get haveAccount => 'Already have an account? Log in';
+
+  @override
+  String get adultConfirm => 'I am 18 years or older.';
+
+  @override
+  String get accountSection => 'ACCOUNT';
+
+  @override
+  String get login => 'Log in';
+
+  @override
+  String get logout => 'Log out';
+
+  @override
+  String get deleteAccount => 'Delete account';
+
+  @override
+  String get deleteAccountConfirm =>
+      'Really delete the account? All data on the device and the server will be deleted. This cannot be undone.';
+
+  @override
+  String get legalSection => 'LEGAL';
+
+  @override
+  String get impressum => 'Imprint';
+
+  @override
+  String get privacyPolicy => 'Privacy policy';
+
+  @override
+  String get terms => 'Terms of use';
+
+  @override
+  String get consents => 'Consents';
+
+  @override
+  String get draftWatermark => 'DRAFT — NOT LEGALLY REVIEWED';
+
+  @override
+  String get authErrorInvalid => 'Invalid credentials.';
+
+  @override
+  String get authErrorRate => 'Too many attempts. Please try again later.';
+
+  @override
+  String get authErrorOffline => 'No connection. The app also works offline.';
+
+  @override
+  String get authErrorInvite =>
+      'The invitation code is invalid or already used.';
+
+  @override
+  String get authErrorGeneric => 'That did not work. Please try again.';
+
+  @override
+  String termsVersionRecorded(Object date, Object version) {
+    return 'Terms (version $version) accepted on $date.';
+  }
 }

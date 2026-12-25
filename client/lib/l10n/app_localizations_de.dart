@@ -273,4 +273,94 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get offlineCenterHint =>
       'Offline: Tippen und halten funktioniert weiterhin.';
+
+  @override
+  String get loginTitle => 'Anmelden';
+
+  @override
+  String get signupTitle => 'Konto erstellen';
+
+  @override
+  String get usernameLabel => 'Nutzername';
+
+  @override
+  String get passwordLabel => 'Passwort';
+
+  @override
+  String get inviteCodeLabel => 'Einladungscode';
+
+  @override
+  String get staySignedIn => 'Angemeldet bleiben';
+
+  @override
+  String get loginButton => 'Anmelden';
+
+  @override
+  String get signupButton => 'Konto erstellen';
+
+  @override
+  String get noAccount => 'Noch kein Konto? Mit Einladungscode registrieren';
+
+  @override
+  String get haveAccount => 'Schon ein Konto? Anmelden';
+
+  @override
+  String get adultConfirm => 'Ich bin 18 Jahre oder älter.';
+
+  @override
+  String get accountSection => 'KONTO';
+
+  @override
+  String get login => 'Anmelden';
+
+  @override
+  String get logout => 'Abmelden';
+
+  @override
+  String get deleteAccount => 'Konto löschen';
+
+  @override
+  String get deleteAccountConfirm =>
+      'Wirklich das Konto löschen? Alle Daten auf dem Gerät und dem Server werden gelöscht. Das kann nicht zurückgenommen werden.';
+
+  @override
+  String get legalSection => 'RECHTLICHES';
+
+  @override
+  String get impressum => 'Impressum';
+
+  @override
+  String get privacyPolicy => 'Datenschutzerklärung';
+
+  @override
+  String get terms => 'Nutzungsbedingungen';
+
+  @override
+  String get consents => 'Einwilligungen';
+
+  @override
+  String get draftWatermark => 'ENTWURF — NICHT RECHTSGEPRÜFT';
+
+  @override
+  String get authErrorInvalid => 'Ungültige Anmeldedaten.';
+
+  @override
+  String get authErrorRate => 'Zu viele Versuche. Bitte später noch einmal.';
+
+  @override
+  String get authErrorOffline =>
+      'Keine Verbindung. Die App funktioniert auch offline.';
+
+  @override
+  String get authErrorInvite =>
+      'Der Einladungscode ist ungültig oder schon benutzt.';
+
+  @override
+  String get authErrorGeneric =>
+      'Das hat nicht funktioniert. Bitte noch einmal versuchen.';
+
+  @override
+  String termsVersionRecorded(Object date, Object version) {
+    return 'Nutzungsbedingungen (Version $version) bestätigt am $date.';
+  }
 }

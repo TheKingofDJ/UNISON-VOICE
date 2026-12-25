@@ -3,7 +3,11 @@ import 'package:flutter/material.dart';
 import '../controller/consent_controller.dart';
 import '../controller/locale_controller.dart';
 import '../l10n/app_localizations.dart';
+import '../services/auth_service.dart';
 import '../services/local_store.dart';
+import 'login_screen.dart';
+import 'legal_screen.dart';
+import '../legal/legal_texts.dart' as legal;
 import '../theme/app_theme.dart';
 import '../theme/brand.dart';
 import 'brand_app_bar.dart';
@@ -19,12 +23,14 @@ class SettingsScreen extends StatefulWidget {
     required this.store,
     required this.consent,
     required this.locale,
+    required this.authService,
     super.key,
   });
 
   final LocalStore store;
   final ConsentController consent;
   final LocaleController locale;
+  final AuthService authService;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -36,6 +42,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   double _textScale = 1.0;
   bool _reduceMotion = false;
   bool _notice = false;
+  String? _accountName;
 
   @override
   void initState() {
@@ -49,6 +56,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _textScale = double.tryParse(await widget.store.setting('text_scale') ?? '') ?? 1.0;
     _reduceMotion = (await widget.store.setting('reduce_motion')) == 'true';
     _notice = (await widget.store.setting('synthetic_notice')) == 'true';
+    _accountName = await widget.authService.me();
     if (mounted) setState(() {});
   }
 
@@ -192,6 +200,79 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
             const SizedBox(height: 16),
+            _Group(
+              heading: l10n.accountSection,
+              children: [
+                if (_accountName != null)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(_accountName!,
+                            style: Theme.of(context).textTheme.labelLarge),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          await widget.authService.logout();
+                          if (mounted) setState(() => _accountName = null);
+                        },
+                        child: Text(l10n.logout),
+                      ),
+                    ],
+                  )
+                else
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.person_outline, color: Brand.petrol),
+                    title: Text(l10n.login, style: Theme.of(context).textTheme.labelLarge),
+                    trailing: const Icon(Icons.chevron_right, color: Brand.petrol),
+                    onTap: () async {
+                      await Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => LoginScreen(authService: widget.authService),
+                      ));
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.delete_outline,
+                      color: Theme.of(context).colorScheme.error),
+                  title: Text(l10n.deleteAccount,
+                      style: Theme.of(context).textTheme.labelLarge),
+                  onTap: () => _deleteAccount(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            _Group(
+              heading: l10n.legalSection,
+              children: [
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.impressum, style: Theme.of(context).textTheme.labelLarge),
+                  trailing: const Icon(Icons.chevron_right, color: Brand.petrol),
+                  onTap: () => _openLegal(context, l10n.impressum, legal.impressumText, 'impressum_v0.1-draft'),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.privacyPolicy, style: Theme.of(context).textTheme.labelLarge),
+                  trailing: const Icon(Icons.chevron_right, color: Brand.petrol),
+                  onTap: () => _openLegal(context, l10n.privacyPolicy, legal.privacyText, 'privacy_v0.1-draft'),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.terms, style: Theme.of(context).textTheme.labelLarge),
+                  trailing: const Icon(Icons.chevron_right, color: Brand.petrol),
+                  onTap: () => _openLegal(context, l10n.terms, legal.termsText, legal.legalVersion),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.consents, style: Theme.of(context).textTheme.labelLarge),
+                  trailing: const Icon(Icons.chevron_right, color: Brand.petrol),
+                  onTap: () {},
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
             _DeleteAllCard(onConfirmed: () async {
               await widget.store.deleteAllData();
               await widget.consent.withdrawAll();
@@ -206,6 +287,51 @@ class _SettingsScreenState extends State<SettingsScreen> {
       appBar: BrandAppBar(title: l10n.settingsTitle),
       body: SafeArea(child: body),
     );
+  }
+
+  void _openLegal(BuildContext context, String title, String body, String version) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => LegalScreen(
+        title: title,
+        bodyText: body,
+        version: version,
+        store: widget.store,
+      ),
+    ));
+  }
+
+  Future<void> _deleteAccount(BuildContext context) async {
+    final l10n = AppLocalizations.of(context)!;
+    if (_accountName == null) return;
+    final password = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(l10n.deleteAccountConfirm),
+          const SizedBox(height: 12),
+          TextField(
+            controller: password,
+            obscureText: true,
+            decoration: InputDecoration(labelText: l10n.passwordLabel),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.noKeep)),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.yesDelete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    // Server deletion (password confirmed server-side), then local wipe.
+    await widget.authService.deleteAccount(_accountName!, password.text);
+    await widget.store.deleteAllData();
+    await widget.consent.withdrawAll();
+    if (mounted) setState(() => _accountName = null);
   }
 }
 

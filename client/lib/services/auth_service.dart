@@ -80,6 +80,24 @@ class AuthService {
     }
   }
 
+  /// Self-service account deletion (server confirms the password).
+  Future<bool> deleteAccount(String username, String password) async {
+    try {
+      final response = await _http.post(
+        Uri.parse('$baseUrl/auth/me/delete'),
+        headers: await _headers(),
+        body: jsonEncode({'username': username, 'password': password}),
+      ).timeout(const Duration(seconds: 10));
+      if (response.statusCode == 200) {
+        await _clearToken();
+        return true;
+      }
+      return false;
+    } on Exception {
+      return false;
+    }
+  }
+
   Future<AuthResult> reset(String username, String resetCode, String newPassword) async {
     return _send('/auth/reset', {
       'username': username,
