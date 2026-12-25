@@ -33,7 +33,11 @@ credentials*.json
 secrets/
 
 # Participant / consent data
-consent*
+# Consent records / signed scans only — never source code (consent_controller.dart etc.)
+consent_records*
+signed_consent*
+*consent_log*
+consent_exports/
 participants*
 *keylist*
 pseudonym*
