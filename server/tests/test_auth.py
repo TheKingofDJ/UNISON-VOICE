@@ -26,7 +26,7 @@ def admin(accounts):
 def client(accounts, admin):
     accounts.create_invitation("INVITECODE12345", created_by=admin["id"])
     app = create_app(accounts_store=accounts)
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         yield c
 
 
@@ -36,7 +36,7 @@ def invite(accounts, code="INVITECODE12345", admin_id=1):
 
 
 def signup(client, accounts, username="pilot01", password="GutesPasswort!23", code="INVITECODE12345"):
-    return client.post("/auth/signup", json={
+    return client.post("/auth/signup", headers={"X-Client": "mobile"}, json={
         "username": username, "password": password, "invite_code": code, "adult": True,
     })
 
@@ -83,7 +83,7 @@ class TestLogin:
         signup(client, accounts)
         response = client.post("/auth/login", json={
             "username": "pilot01", "password": "GutesPasswort!23",
-        })
+        }, headers={"X-Client": "mobile"})
         assert response.status_code == 200
         assert response.json()["session_token"]
 
@@ -91,14 +91,14 @@ class TestLogin:
         signup(client, accounts)
         response = client.post("/auth/login", json={
             "username": "pilot01", "password": "FalschesPasswort!23",
-        })
+        }, headers={"X-Client": "mobile"})
         assert response.status_code == 401
         assert response.json()["detail"] == "invalid_credentials"
 
     def test_unknown_user_same_error_as_wrong_password(self, client, accounts):
         response = client.post("/auth/login", json={
             "username": "nobody", "password": "Whatever!234",
-        })
+        }, headers={"X-Client": "mobile"})
         assert response.status_code == 401
         assert response.json()["detail"] == "invalid_credentials"
 
@@ -110,7 +110,7 @@ class TestLogin:
             })
         sixth = client.post("/auth/login", json={
             "username": "pilot01", "password": "GutesPasswort!23",
-        })
+        }, headers={"X-Client": "mobile"})
         assert sixth.status_code == 429
         assert sixth.json()["detail"] == "rate_limited"
 
@@ -153,9 +153,9 @@ class TestSessions:
         signup(client, accounts)
         response = client.post("/auth/login", json={
             "username": "pilot01", "password": "GutesPasswort!23",
-        })
+        }, headers={"X-Client": "mobile"})
         cookie_header = response.headers.get("set-cookie", "")
-        assert "session_token=" in cookie_header
+        assert "__Host-session_token=" in cookie_header
         assert "httponly" in cookie_header.lower()
         assert "samesite=strict" in cookie_header.lower()
         assert "secure" in cookie_header.lower()

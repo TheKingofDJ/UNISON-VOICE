@@ -21,7 +21,7 @@ def admin_env(accounts):
     accounts.create_invitation("INVITECODE12345", created_by=1)
     app = create_app(accounts_store=accounts)
     with TestClient(app, base_url="https://testserver") as client:
-        login = client.post("/auth/login", json={
+        login = client.post("/auth/login", headers={"X-Client": "mobile"}, json={
             "username": "admin", "password": "Sup3rSecret!2026"})
         token = login.json()["session_token"]
         headers = {"X-Session-Token": token}
@@ -54,7 +54,7 @@ class TestTotpHardening:
     def test_user_role_cannot_verify_totp(self, accounts, admin_env):
         accounts.create_invitation("INVITEUSER999", created_by=1)
         client = admin_env["client"]
-        signup = client.post("/auth/signup", json={
+        signup = client.post("/auth/signup", headers={"X-Client": "mobile"}, json={
             "username": "pilot01", "password": "GutesPasswort!23",
             "invite_code": "INVITEUSER999", "adult": True})
         token = signup.json()["session_token"]

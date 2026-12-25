@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
@@ -28,6 +29,7 @@ class AuthService {
     final token = _cachedToken ?? await _storage.read(_tokenKey);
     return {
       if (token != null) 'X-Session-Token': token,
+      if (!kIsWeb) 'X-Client': 'mobile', // ask for the body token (secure storage)
       'content-type': 'application/json',
     };
   }
@@ -123,6 +125,11 @@ class AuthService {
           ? (jsonDecode(response.body)['detail']?.toString() ?? '')
           : '';
       if (response.statusCode == 200 || response.statusCode == 201) {
+        if (kIsWeb) {
+          // Web: the HttpOnly __Host- cookie carries the session; the body
+          // must not expose the token to JS.
+          return AuthResult.ok();
+        }
         final token = jsonDecode(response.body)['session_token'] as String?;
         if (token != null) {
           _cachedToken = token;

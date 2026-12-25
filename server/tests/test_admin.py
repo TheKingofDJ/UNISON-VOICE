@@ -20,11 +20,11 @@ def env(accounts):
     admin = accounts.get_user("admin")
     accounts.create_invitation("INVITECODE12345", created_by=admin["id"])
     app = create_app(accounts_store=accounts)
-    with TestClient(app) as client:
+    with TestClient(app, base_url="https://testserver") as client:
         # Admin login + TOTP enrolment + verification.
         client.post("/auth/login", json={
             "username": "admin", "password": "Sup3rSecret!2026",
-        })
+        }, headers={"X-Client": "mobile"})
         secret = client.post("/admin/totp/enroll",
                              headers={"X-Session-Token": _token(client)}).json()["secret"]
         accounts.set_totp_secret(admin["id"], secret)
@@ -38,7 +38,7 @@ def env(accounts):
 def _token(client) -> str:
     """Extract the session token from the client's cookie jar."""
     for cookie in client.cookies.jar:
-        if cookie.name == "session_token":
+        if cookie.name == "__Host-session_token":
             return cookie.value
     raise AssertionError("no session cookie")
 
@@ -47,7 +47,7 @@ def _signup(env, username="pilot01"):
     # Separate client: the pilot's session cookie must not clobber the
     # admin's cookie in the shared jar.
     with TestClient(create_app(accounts_store=env["accounts"])) as client:
-        response = client.post("/auth/signup", json={
+        response = client.post("/auth/signup", headers={"X-Client": "mobile"}, json={
             "username": username, "password": "GutesPasswort!23",
             "invite_code": "INVITECODE12345", "adult": True,
         })
@@ -63,7 +63,7 @@ class TestAdminEnforcement:
         # pilot's own session via fresh login:
         login = env["client"].post("/auth/login", json={
             "username": "pilot01", "password": "GutesPasswort!23",
-        })
+        }, headers={"X-Client": "mobile"})
         token = login.json()["session_token"]
         response = env["client"].get("/admin/users",
                                      headers={"X-Session-Token": token})
@@ -73,7 +73,7 @@ class TestAdminEnforcement:
         # A fresh admin session without the TOTP upgrade.
         login = env["client"].post("/auth/login", json={
             "username": "admin", "password": "Sup3rSecret!2026",
-        })
+        }, headers={"X-Client": "mobile"})
         token = login.json()["session_token"]
         response = env["client"].get("/admin/users",
                                      headers={"X-Session-Token": token})
@@ -90,7 +90,7 @@ class TestAdminEnforcement:
     def test_totp_rejected_with_wrong_code(self, env):
         login = env["client"].post("/auth/login", json={
             "username": "admin", "password": "Sup3rSecret!2026",
-        })
+        }, headers={"X-Client": "mobile"})
         token = login.json()["session_token"]
         response = env["client"].post("/auth/totp", json={"code": "000000"},
                                       headers={"X-Session-Token": token})

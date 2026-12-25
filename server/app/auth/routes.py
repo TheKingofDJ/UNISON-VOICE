@@ -32,7 +32,7 @@ def create_auth_router(store) -> APIRouter:
         header = request.headers.get("x-session-token")
         if header:
             return header
-        return request.cookies.get("session_token")
+        return request.cookies.get("__Host-session_token")
 
     def _require_user(request: Request) -> dict:
         token = _session_token(request)
@@ -43,10 +43,11 @@ def create_auth_router(store) -> APIRouter:
         return user
 
     def _set_session_cookie(response: Response, token: str) -> None:
+        # __Host- prefix: Secure + Path=/ + no Domain enforced by browsers.
         response.set_cookie(
-            "session_token", token,
+            "__Host-session_token", token,
             httponly=True, secure=True, samesite="strict",
-            max_age=12 * 3600,
+            path="/", max_age=12 * 3600,
         )
 
     @router.post("/signup", status_code=201)
@@ -75,7 +76,10 @@ def create_auth_router(store) -> APIRouter:
         token = store.create_session(user_id)
         store.audit("signup", "invitee", "account created via invitation")
         _set_session_cookie(response, token)
-        return {"username": username, "role": "user", "session_token": token}
+        body_out = {"username": username, "role": "user"}
+        if request.headers.get("x-client") == "mobile":
+            body_out["session_token"] = token  # mobile secure storage only
+        return body_out
 
     @router.post("/login")
     def login(body: dict, request: Request, response: Response):
@@ -95,13 +99,17 @@ def create_auth_router(store) -> APIRouter:
         token = store.create_session(user["id"])
         store.audit("login", "user", "session created")
         _set_session_cookie(response, token)
-        return {"username": username, "role": user["role"], "session_token": token}
+        body_out = {"username": username, "role": user["role"]}
+        if request.headers.get("x-client") == "mobile":
+            body_out["session_token"] = token  # mobile secure storage only
+        return body_out
 
     @router.post("/logout", status_code=204)
-    def logout(request: Request):
+    def logout(request: Request, response: Response):
         token = _session_token(request)
         if token:
             store.revoke_session(token)
+        response.delete_cookie("__Host-session_token", path="/")
         return Response(status_code=204)
 
     @router.get("/me")
@@ -125,7 +133,7 @@ def create_auth_router(store) -> APIRouter:
         return {"admin_verified": True}
 
     @router.post("/me/delete")
-    def delete_me(body: dict, request: Request):
+    def delete_me(body: dict, request: Request, response: Response):
         user = _require_user(request)
         ip = request.client.host if request.client else "local"
         if not delete_limit.allow(f"delete:{user['username']}:{ip}"):
@@ -138,6 +146,7 @@ def create_auth_router(store) -> APIRouter:
         store.delete_user(user["id"])
         # Pseudonymous tombstone: no username in the audit trail.
         store.audit("account_deleted", "user", "self-service deletion confirmed by password")
+        response.delete_cookie("__Host-session_token", path="/")
         return {"deleted": True}
 
     @router.post("/reset")
