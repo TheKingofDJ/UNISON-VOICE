@@ -10,6 +10,8 @@ import 'controller/talk_controller.dart';
 import 'controller/locale_controller.dart';
 import 'services/local_store.dart';
 import 'services/profile_store.dart';
+import 'services/training_store.dart';
+import 'services/training_sample.dart';
 import 'services/auth_service.dart';
 import 'services/session.dart';
 import 'services/wav_player.dart';
@@ -41,6 +43,9 @@ class _AppScopeState extends State<AppScope> {
   LocaleController? _locale;
   TalkController? _activeTalk;
   Object? _storeError;
+  AuthService? _auth;
+  PersonalProfileStore? _training;
+  String _pseudonym = 'unknown';
 
 
   LocalStore get store => _store ?? (throw StateError('store not ready'));
@@ -64,9 +69,26 @@ class _AppScopeState extends State<AppScope> {
         _store = opened;
         _consent = widget.consent ?? ConsentController(opened);
         _locale = widget.locale ?? LocaleController(opened);
+        _auth = AuthService(baseUrl: 'http://localhost:8000');
+        // Synchronous memory fallback first: no route ever waits on the
+        // SQLCipher open. Upgraded below when the encrypted store opens.
+        _training = MemoryTrainingStore();
       });
       await _locale!.load();
       _locale!.addListener(_onLocaleChanged);
+      // Training store: separate SQLCipher DB, same key as the profile DB.
+      // Falls back to the in-memory store when SQLCipher cannot open
+      // (tests, web, missing native libs) — nothing persists then.
+      try {
+        final key = await opened.setting('profile_db_key') ?? 'unison_dev_key';
+        final training = SqlcipherTrainingStore(dbPath: 'unison_profile', key: key);
+        await training.open();
+        _training = training;
+      } on Exception {
+        _training = MemoryTrainingStore();
+      }
+      final deviceToken = await opened.setting('device_token');
+      _pseudonym = deviceToken == null ? 'unknown' : deviceToken.substring(0, 16);
     } catch (e) {
       if (mounted) setState(() => _storeError = e);
     }
@@ -96,7 +118,13 @@ class _AppScopeState extends State<AppScope> {
         GoRoute(path: '/words', builder: (context, state) => GlossaryScreen(store: store)),
         GoRoute(
           path: '/settings',
-          builder: (context, state) => SettingsScreen(store: store, consent: consent, locale: locale, authService: _authService())
+          builder: (context, state) => SettingsScreen(
+              store: store,
+              consent: consent,
+              locale: locale,
+              authService: _authService(),
+              profileStore: _training!,
+              pseudonym: _pseudonym),
         ),
         GoRoute(path: '/talk', builder: (context, state) => _talk()),
         GoRoute(
@@ -129,6 +157,8 @@ class _AppScopeState extends State<AppScope> {
   Widget _root() => HomeShell(store: store, consent: consent, locale: locale);
 
   AuthService _authService() => AuthService(baseUrl: 'http://localhost:8000');
+
+
 
   /// Reads the stored output mode into the controller before the Talk screen
   /// mounts (Z-06); review is the default when nothing is stored.

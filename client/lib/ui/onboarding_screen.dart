@@ -69,6 +69,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               onChanged: (value) => controller.setStoreAllowed(value),
             ),
             const SizedBox(height: 16),
+            _ConsentCard(
+              title: l10n.consentRecordingsTitle,
+              body: l10n.consentRecordingsBody,
+              granted: controller.recordingsAllowed,
+              onChanged: (value) => controller.setRecordingsAllowed(value),
+            ),
+            const SizedBox(height: 16),
+            // Shared model: switch DISABLED until the team approves it —
+            // the explanation says so plainly (Phase 4 design §2).
+            _ConsentCard(
+              title: l10n.consentSharedTitle,
+              body: l10n.consentSharedBody,
+              granted: controller.sharedAllowed,
+              onChanged: null,
+            ),
+            const SizedBox(height: 16),
             Text(l10n.offlineOnlyHint, style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 16),
             FilledButton(
@@ -123,13 +139,13 @@ class _ConsentCard extends StatelessWidget {
     required this.title,
     required this.body,
     required this.granted,
-    required this.onChanged,
+    this.onChanged,
   });
 
   final String title;
   final String body;
   final bool granted;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -144,7 +160,7 @@ class _ConsentCard extends StatelessWidget {
             Text(body, style: Theme.of(context).textTheme.bodyMedium),
             const SizedBox(height: 8),
             // Nothing pre-selected (Z-09); the label mirrors the stored value.
-            BrandSwitch(value: granted, onChanged: onChanged),
+            BrandSwitch(value: granted, onChanged: onChanged ?? (_) {}),
           ],
         ),
       ),

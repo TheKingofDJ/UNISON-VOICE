@@ -20,7 +20,7 @@ Widget _wrap(Widget child) => MaterialApp(
     );
 
 void _tallViewport(WidgetTester tester) {
-  tester.view.physicalSize = const Size(420, 1500);
+  tester.view.physicalSize = const Size(420, 2200);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
 }
@@ -33,12 +33,18 @@ void main() {
     await tester.pumpWidget(_wrap(OnboardingScreen(controller: controller, onDone: () {})));
     await tester.pumpAndSettle();
 
-    expect(find.text('Nicht erlaubt'), findsNWidgets(2));
+    expect(find.text('Nicht erlaubt'), findsNWidgets(4));
     expect(find.text('Erlaubt'), findsNothing);
     for (final sw in tester.widgetList<Switch>(find.byType(Switch))) {
       expect(sw.value, isFalse, reason: 'consents start off (Z-09)');
     }
     // Continue is always enabled — both off is a valid choice (offline only).
+    await tester.scrollUntilVisible(
+      find.text('Weiter'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(
       tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Weiter')).onPressed,
       isNotNull,
@@ -56,7 +62,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Erlaubt'), findsOneWidget);
-    expect(find.text('Nicht erlaubt'), findsOneWidget);
+    expect(find.text('Nicht erlaubt'), findsNWidgets(3));
     expect(controller.cloudAllowed, isTrue, reason: 'stored consent matches what is shown');
   });
 
@@ -73,7 +79,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Erlaubt'), findsNothing);
-    expect(find.text('Nicht erlaubt'), findsNWidgets(2));
+    expect(find.text('Nicht erlaubt'), findsNWidgets(4));
     expect(controller.cloudAllowed, isFalse, reason: 'stored consent matches what is shown');
   });
 

@@ -130,3 +130,58 @@ class SqlcipherTrainingStore implements PersonalProfileStore {
     );
   }
 }
+
+/// In-memory fallback: used when SQLCipher cannot open (tests, web, missing
+/// native libs). Nothing persists across restarts — the safe default.
+class MemoryTrainingStore implements PersonalProfileStore {
+  final List<TrainingSample> _samples = [];
+  final Map<String, Uint8List> _audio = {};
+  final int retentionLimit;
+
+  MemoryTrainingStore({this.retentionLimit = maxTrainingSamples});
+
+  @override
+  Future<void> addSample(TrainingSample sample) async {
+    _samples.add(sample);
+    if (_samples.length > retentionLimit) _samples.removeAt(0);
+  }
+
+  @override
+  Future<List<TrainingSample>> samples() async => List.of(_samples);
+
+  @override
+  Future<int> sampleCount() async => _samples.length;
+
+  @override
+  Future<void> deleteSample(String id) async {
+    final ref = _samples.where((s) => s.id == id).map((s) => s.audioRef).firstOrNull;
+    _samples.removeWhere((s) => s.id == id);
+    if (ref != null) await deleteAudio(ref);
+  }
+
+  @override
+  Future<void> deleteAllForUser(String pseudonym) async {
+    final refs = _samples.where((s) => s.pseudonym == pseudonym).map((s) => s.audioRef);
+    _samples.removeWhere((s) => s.pseudonym == pseudonym);
+    for (final ref in refs) {
+      if (ref != null) await deleteAudio(ref);
+    }
+  }
+
+  @override
+  Future<void> deleteAudio(String audioRef) async => _audio.remove(audioRef);
+
+  @override
+  Future<void> attachAudioRef(String sampleId, String audioRef) async =>
+      _audio[audioRef] = Uint8List.fromList([1]);
+
+  @override
+  Future<Uint8List> exportAll(String pseudonym) async {
+    final mine = _samples.where((s) => s.pseudonym == pseudonym).toList();
+    return Uint8List.fromList(utf8.encode(jsonEncode({
+      'exportVersion': 1,
+      'textOnly': true,
+      'samples': [for (final s in mine) s.toJson()],
+    })));
+  }
+}

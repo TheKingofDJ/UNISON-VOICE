@@ -5,7 +5,9 @@ import '../controller/locale_controller.dart';
 import '../l10n/app_localizations.dart';
 import '../services/auth_service.dart';
 import '../services/local_store.dart';
+import '../services/training_sample.dart';
 import 'login_screen.dart';
+import 'my_data_screen.dart';
 import 'legal_screen.dart';
 import '../legal/legal_texts.dart' as legal;
 import '../theme/app_theme.dart';
@@ -24,10 +26,14 @@ class SettingsScreen extends StatefulWidget {
     required this.consent,
     required this.locale,
     required this.authService,
+    required this.profileStore,
+    required this.pseudonym,
     super.key,
   });
 
   final LocalStore store;
+  final PersonalProfileStore profileStore;
+  final String pseudonym;
   final ConsentController consent;
   final LocaleController locale;
   final AuthService authService;
@@ -192,10 +198,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   contentPadding: EdgeInsets.zero,
                   title: Text(l10n.myData, style: Theme.of(context).textTheme.labelLarge),
                   trailing: const Icon(Icons.chevron_right, color: Brand.petrol),
-                  onTap: () {
-                    // "My data" screen arrives with Phase 4; placeholder keeps
-                    // the entry point discoverable without dead-ending.
-                  },
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => MyDataScreen(
+                      profileStore: widget.profileStore,
+                      pseudonym: widget.pseudonym,
+                    ),
+                  )),
                 ),
               ],
             ),

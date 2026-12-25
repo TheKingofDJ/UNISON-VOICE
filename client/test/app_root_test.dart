@@ -10,7 +10,7 @@ import 'package:unison_voice/controller/locale_controller.dart';
 
 void main() {
   testWidgets('undecided consent shows onboarding first', (tester) async {
-    tester.view.physicalSize = const Size(420, 1500);
+    tester.view.physicalSize = const Size(420, 2200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final store = InMemoryLocalStore();
@@ -20,7 +20,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Entwurf — dieser Text ist noch nicht rechtlich geprüft.'), findsOneWidget);
-    expect(find.byType(Switch), findsNWidgets(2), reason: 'two separate, unticked opt-ins');
+    expect(find.byType(Switch), findsNWidgets(4), reason: 'four separate, unticked opt-ins');
   });
 
   testWidgets('app root shows brand wordmark and core line after consent', (tester) async {

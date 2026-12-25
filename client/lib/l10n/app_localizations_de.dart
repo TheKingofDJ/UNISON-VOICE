@@ -363,4 +363,43 @@ class AppLocalizationsDe extends AppLocalizations {
   String termsVersionRecorded(Object date, Object version) {
     return 'Nutzungsbedingungen (Version $version) bestätigt am $date.';
   }
+
+  @override
+  String get consentRecordingsTitle =>
+      '3. Aufnahmen für mein persönliches Modell speichern';
+
+  @override
+  String get consentRecordingsBody =>
+      'Wenn du dies erlaubst, speichert die App deine Sprachaufnahmen auf dem Gerät, um dein persönliches Sprachmodell zu trainieren. Ohne diese Erlaubnis bleiben Aufnahmen im Arbeitspeicher und werden gelöscht.';
+
+  @override
+  String get consentSharedTitle =>
+      '4. Meine Daten für das gemeinsame Modell verwenden';
+
+  @override
+  String get consentSharedBody =>
+      'Diese Funktion ist zurzeit deaktiviert. Sie wird erst aktiviert, wenn das Team sie freigibt. Es werden jetzt keine Daten gesammelt.';
+
+  @override
+  String get myDataTitle => 'Meine Daten';
+
+  @override
+  String get myDataEmpty =>
+      'Es ist nichts gespeichert. Die App lernt nur mit deiner Erlaubnis.';
+
+  @override
+  String get myDataExportNote =>
+      'Der Export enthält Text (erkannt, korrigiert, Datum). Audio-Dateien sind nicht im Export.';
+
+  @override
+  String get myDataExport => 'Exportieren';
+
+  @override
+  String get myDataDeleteOne => 'Diesen Eintrag löschen';
+
+  @override
+  String get myDataDeleteAll => 'Alle löschen';
+
+  @override
+  String get consentRecordingsLabel => 'Aufnahmen speichern';
 }

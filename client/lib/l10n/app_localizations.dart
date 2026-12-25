@@ -766,6 +766,72 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Nutzungsbedingungen (Version {version}) bestätigt am {date}.'**
   String termsVersionRecorded(Object date, Object version);
+
+  /// No description provided for @consentRecordingsTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'3. Aufnahmen für mein persönliches Modell speichern'**
+  String get consentRecordingsTitle;
+
+  /// No description provided for @consentRecordingsBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Wenn du dies erlaubst, speichert die App deine Sprachaufnahmen auf dem Gerät, um dein persönliches Sprachmodell zu trainieren. Ohne diese Erlaubnis bleiben Aufnahmen im Arbeitspeicher und werden gelöscht.'**
+  String get consentRecordingsBody;
+
+  /// No description provided for @consentSharedTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'4. Meine Daten für das gemeinsame Modell verwenden'**
+  String get consentSharedTitle;
+
+  /// No description provided for @consentSharedBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Funktion ist zurzeit deaktiviert. Sie wird erst aktiviert, wenn das Team sie freigibt. Es werden jetzt keine Daten gesammelt.'**
+  String get consentSharedBody;
+
+  /// No description provided for @myDataTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Meine Daten'**
+  String get myDataTitle;
+
+  /// No description provided for @myDataEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Es ist nichts gespeichert. Die App lernt nur mit deiner Erlaubnis.'**
+  String get myDataEmpty;
+
+  /// No description provided for @myDataExportNote.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Export enthält Text (erkannt, korrigiert, Datum). Audio-Dateien sind nicht im Export.'**
+  String get myDataExportNote;
+
+  /// No description provided for @myDataExport.
+  ///
+  /// In de, this message translates to:
+  /// **'Exportieren'**
+  String get myDataExport;
+
+  /// No description provided for @myDataDeleteOne.
+  ///
+  /// In de, this message translates to:
+  /// **'Diesen Eintrag löschen'**
+  String get myDataDeleteOne;
+
+  /// No description provided for @myDataDeleteAll.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle löschen'**
+  String get myDataDeleteAll;
+
+  /// No description provided for @consentRecordingsLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufnahmen speichern'**
+  String get consentRecordingsLabel;
 }
 
 class _AppLocalizationsDelegate

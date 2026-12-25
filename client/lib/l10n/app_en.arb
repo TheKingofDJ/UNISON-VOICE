@@ -111,5 +111,16 @@
   "authErrorOffline": "No connection. The app also works offline.",
   "authErrorInvite": "The invitation code is invalid or already used.",
   "authErrorGeneric": "That did not work. Please try again.",
-  "termsVersionRecorded": "Terms (version {version}) accepted on {date}."
+  "termsVersionRecorded": "Terms (version {version}) accepted on {date}.",
+  "consentRecordingsTitle": "3. Store my recordings for my personal model",
+  "consentRecordingsBody": "If you allow this, the app stores your speech recordings on the device to train your personal speech model. Without this permission recordings stay in memory and are deleted.",
+  "consentSharedTitle": "4. Use my data for the shared model",
+  "consentSharedBody": "This function is currently disabled. It will only be activated when the team approves it. No data is collected now.",
+  "myDataTitle": "My data",
+  "myDataEmpty": "Nothing is stored. The app only learns with your permission.",
+  "myDataExportNote": "The export contains text (recognised, corrected, date). Audio files are not included.",
+  "myDataExport": "Export",
+  "myDataDeleteOne": "Delete this entry",
+  "myDataDeleteAll": "Delete all",
+  "consentRecordingsLabel": "Store recordings"
 }

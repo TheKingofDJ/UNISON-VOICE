@@ -111,5 +111,16 @@
   "authErrorOffline": "Keine Verbindung. Die App funktioniert auch offline.",
   "authErrorInvite": "Der Einladungscode ist ungültig oder schon benutzt.",
   "authErrorGeneric": "Das hat nicht funktioniert. Bitte noch einmal versuchen.",
-  "termsVersionRecorded": "Nutzungsbedingungen (Version {version}) bestätigt am {date}."
+  "termsVersionRecorded": "Nutzungsbedingungen (Version {version}) bestätigt am {date}.",
+  "consentRecordingsTitle": "3. Aufnahmen für mein persönliches Modell speichern",
+  "consentRecordingsBody": "Wenn du dies erlaubst, speichert die App deine Sprachaufnahmen auf dem Gerät, um dein persönliches Sprachmodell zu trainieren. Ohne diese Erlaubnis bleiben Aufnahmen im Arbeitspeicher und werden gelöscht.",
+  "consentSharedTitle": "4. Meine Daten für das gemeinsame Modell verwenden",
+  "consentSharedBody": "Diese Funktion ist zurzeit deaktiviert. Sie wird erst aktiviert, wenn das Team sie freigibt. Es werden jetzt keine Daten gesammelt.",
+  "myDataTitle": "Meine Daten",
+  "myDataEmpty": "Es ist nichts gespeichert. Die App lernt nur mit deiner Erlaubnis.",
+  "myDataExportNote": "Der Export enthält Text (erkannt, korrigiert, Datum). Audio-Dateien sind nicht im Export.",
+  "myDataExport": "Exportieren",
+  "myDataDeleteOne": "Diesen Eintrag löschen",
+  "myDataDeleteAll": "Alle löschen",
+  "consentRecordingsLabel": "Aufnahmen speichern"
 }
