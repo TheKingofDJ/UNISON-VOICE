@@ -244,9 +244,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get idleHint => 'Tap and hold to speak';
 
   @override
-  String get heardLabel => 'I heard:';
-
-  @override
   String get retry => 'Try again';
 
   @override

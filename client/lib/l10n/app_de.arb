@@ -75,7 +75,6 @@
   "skip": "Später — nur offline nutzen",
   "offlineOnlyHint": "Beide Schalter aus = Offline-Modus. Du kannst so starten.",
   "idleHint": "Tippe und halte, um zu sprechen",
-  "heardLabel": "Ich habe gehört:",
   "retry": "Erneut versuchen",
   "confidenceValue": "Sicherheit",
   "outputSection": "AUSGABE",

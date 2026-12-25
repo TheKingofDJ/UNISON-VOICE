@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import '../services/audio_capture.dart';
 import '../services/vad_endpoint.dart';
 
+
 import '../services/service_router.dart';
 import '../services/service_router_protocol.dart';
 import '../services/speech_translation_service.dart';
@@ -59,6 +60,9 @@ class TalkController extends ChangeNotifierBase {
     if (_state != TalkState.listening) return null;
     return _router.liveHeardText;
   }
+
+  /// Latest amplitude level (0..1) — drives the sine wave while listening.
+  double get level => _amplitudes.isEmpty ? 0.0 : _amplitudes.last;
   Future<TranscriptResult> get resultFuture =>
       _pending?.future ?? Future.value(const TranscriptResult(raw: '', normalized: '', candidates: [], confidence: 0));
 
@@ -77,20 +81,16 @@ class TalkController extends ChangeNotifierBase {
         _amplitudes.add(amplitudeOfPcm(frame));
         notifyListeners();
       });
-      return;
-    }
-
-    // Simulated capture: real mic wiring (record + Silero VAD) is injected in
-    // the platform integration phase; the UI contract is amplitude frames.
-    final random = Random(7);
-    // First frame lands immediately so the waveform starts without dead time.
-    _router.recordFrame(Uint8List.fromList(List.generate(3200, (_) => random.nextInt(256))));
-    _amplitudes.add(0.3 + random.nextDouble() * 0.6);
-    notifyListeners();
-    for (var i = 0; i < 6; i++) {
-      _frameTimerDisposers.add(Timer(Duration(milliseconds: 40 + i * 10), () {
-        final frame = Uint8List.fromList(List.generate(3200, (_) => random.nextInt(256)));
-        _router.recordFrame(frame);
+    } else {
+      // Synthetic source (tests, web demo without mic permission): amplitude
+      // frames every 90 ms keep the sine wave moving while the button is held.
+      final random = Random();
+      // First frame lands immediately so the waveform starts without dead time.
+      _router.recordFrame(Uint8List.fromList(List.generate(3200, (_) => random.nextInt(256))));
+      _amplitudes.add(0.3 + random.nextDouble() * 0.6);
+      notifyListeners();
+      _frameTimerDisposers.add(Timer.periodic(const Duration(milliseconds: 90), (_) {
+        _router.recordFrame(Uint8List.fromList(List.generate(3200, (_) => random.nextInt(256))));
         _amplitudes.add(0.3 + random.nextDouble() * 0.6);
         notifyListeners();
       }));

@@ -246,9 +246,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get idleHint => 'Tippe und halte, um zu sprechen';
 
   @override
-  String get heardLabel => 'Ich habe gehört:';
-
-  @override
   String get retry => 'Erneut versuchen';
 
   @override

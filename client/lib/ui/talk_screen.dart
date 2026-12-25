@@ -114,47 +114,10 @@ class _TalkScreenState extends State<TalkScreen> with SingleTickerProviderStateM
                 padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
                 child: _ErrorBanner(label: l10n.errorState, onRetry: controller.reset),
               ),
-            // Conversation area: wave behind, text on white pills.
-            Expanded(
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Positioned.fill(
-                    child: Waveform(
-                      mode: waveformMode,
-                      amplitudes: controller.amplitudes,
-                      reduceMotion: reduceMotion,
-                      color: Brand.ozean,
-                    ),
-                  ),
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const SizedBox(height: 90),
-                      AnimatedSwitcher(
-                        duration: reduceMotion ? Duration.zero : Motion.quick,
-                        child: Column(
-                          key: ValueKey(controller.state),
-                          children: [
-                            _Pill(
-                              child: Text(
-                                statusText,
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                      color: controller.state == TalkState.error
-                                          ? Theme.of(context).colorScheme.error
-                                          : Brand.petrol,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+            // Conversation area: the layout switches WHOLE per state — text
+            // is never painted over the animated wave in listening/processing
+            // (that was the overlap bug; demo handoff §4.2).
+            Expanded(child: _conversation(context, controller, waveformMode, statusText, reduceMotion)),
             // Fixed bottom action zone: large central mic + quick phrases.
             _TalkButton(
               label: l10n.holdToTalk,
@@ -176,11 +139,101 @@ class _TalkScreenState extends State<TalkScreen> with SingleTickerProviderStateM
     );
 
     return Scaffold(
-      appBar: BrandAppBar(title: l10n.talkTitle, showBack: false),
+      appBar: BrandAppBar(title: l10n.talkTitle),
       body: SafeArea(child: body),
     );
   }
 }
+
+  Widget _conversation(BuildContext context, TalkController controller,
+      WaveformMode waveformMode, String statusText, bool reduceMotion) {
+    final l10n = AppLocalizations.of(context)!;
+    final pillStyle = Theme.of(context).textTheme.bodyMedium?.copyWith(
+          color: controller.state == TalkState.error
+              ? Theme.of(context).colorScheme.error
+              : Brand.petrol,
+          fontWeight: FontWeight.w700,
+        );
+
+    // Idle and error: centred stack — the flat line cannot collide with text.
+    if (controller.state == TalkState.idle || controller.state == TalkState.error) {
+      return Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned.fill(
+            child: Waveform(
+              mode: WaveformMode.idle,
+              amplitudes: const [],
+              reduceMotion: reduceMotion,
+              color: Brand.ozean,
+            ),
+          ),
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const SizedBox(height: 90),
+              _Pill(child: Text(statusText, style: pillStyle)),
+            ],
+          ),
+        ],
+      );
+    }
+
+    // Listening: status pill ABOVE, the wave ALONE, transcript pill BELOW —
+    // zero overlap (demo handoff §2.4).
+    if (controller.state == TalkState.listening) {
+      final heard = controller.heardText;
+      return Column(
+        children: [
+          const SizedBox(height: 20),
+          _Pill(child: Text(statusText, style: pillStyle)),
+          const SizedBox(height: 16),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 6),
+              child: Waveform(
+                mode: WaveformMode.listening,
+                amplitudes: controller.amplitudes,
+                reduceMotion: reduceMotion,
+                color: Brand.ozean,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          heard != null
+              ? Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _Pill(
+                    child: Text(heard,
+                        style: Theme.of(context).textTheme.bodyLarge),
+                  ),
+                )
+              : const SizedBox(height: 40),
+        ],
+      );
+    }
+
+    // Processing/result: fixed-height wave container, gap, status pill below —
+    // the breathing curve can never push content or collide (demo handoff §2.5).
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        SizedBox(
+          height: 220,
+          child: Center(
+            child: Waveform(
+              mode: WaveformMode.processing,
+              amplitudes: controller.amplitudes,
+              reduceMotion: reduceMotion,
+              color: Brand.ozean,
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        _Pill(child: Text(statusText, style: pillStyle)),
+      ],
+    );
+  }
 
 /// White pill that keeps text readable over the wave.
 class _Pill extends StatelessWidget {
@@ -308,6 +361,9 @@ class _TalkButtonState extends State<_TalkButton> {
           onTapDown: widget.busy ? null : (_) => setState(() => _pressed = true),
           onTapUp: (_) => setState(() => _pressed = false),
           onTapCancel: () => setState(() => _pressed = false),
+          // Quick tap on the label while listening stops the utterance
+          // (the FilledButton only covers the mic circle itself).
+          onTap: widget.busy || !widget.listening ? null : widget.onStop,
           child: AnimatedScale(
             scale: _pressed && !widget.reduceMotion ? 0.97 : 1.0,
             duration: widget.reduceMotion ? Duration.zero : Motion.quick,

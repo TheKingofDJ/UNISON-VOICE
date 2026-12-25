@@ -47,6 +47,11 @@ class _HomeShellState extends State<HomeShell> {
     super.dispose();
   }
 
+  /// Only "Weiter" enters the app; deciding the switches alone must not
+  /// navigate (demo handoff §2.1). A decision restored from the store skips
+  /// onboarding for returning users.
+  bool _onboardingDone = false;
+
   void _onConsentChanged() {
     if (mounted) setState(() {});
   }
@@ -54,10 +59,10 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    if (!widget.consent.decided) {
+    if (!_onboardingDone && !widget.consent.decided) {
       return OnboardingScreen(
         controller: widget.consent,
-        onDone: () => setState(() {}),
+        onDone: () => setState(() => _onboardingDone = true),
       );
     }
 

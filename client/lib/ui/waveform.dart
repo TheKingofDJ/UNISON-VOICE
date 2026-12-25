@@ -2,10 +2,12 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-/// The brand waveform — the one signature motion. Driven by live mic level
-/// while listening; a slow breathing line while processing; a steady pulse
-/// while speaking. Reduce-motion: positional updates without easing, or a
-/// static line.
+import '../theme/brand.dart';
+
+/// The brand waveform — the one signature motion. One smooth sine line in
+/// every animated state (the equalizer bars were removed in review); text is
+/// never painted over the wave in listening/processing (separate layouts).
+/// Reduce-motion: static line at the current amplitude, breath not started.
 enum WaveformMode { idle, listening, processing, speaking }
 
 class Waveform extends StatefulWidget {
@@ -16,7 +18,7 @@ class Waveform extends StatefulWidget {
     super.key,
     this.color,
     this.width = 280,
-    this.height = 120,
+    this.height = 220,
   });
 
   final WaveformMode mode;
@@ -49,10 +51,10 @@ class _WaveformState extends State<Waveform> with SingleTickerProviderStateMixin
   }
 
   void _syncBreath() {
-    // The breathing loop runs only for processing/speaking and only when
-    // motion is allowed; it never blocks interaction.
     final shouldRun = !widget.reduceMotion &&
-        (widget.mode == WaveformMode.processing || widget.mode == WaveformMode.speaking);
+        (widget.mode == WaveformMode.listening ||
+            widget.mode == WaveformMode.processing ||
+            widget.mode == WaveformMode.speaking);
     if (shouldRun && !_breath.isAnimating) {
       _breath.repeat();
     } else if (!shouldRun && _breath.isAnimating) {
@@ -77,7 +79,7 @@ class _WaveformState extends State<Waveform> with SingleTickerProviderStateMixin
           painter: _WaveformPainter(
             mode: widget.mode,
             amplitudes: widget.amplitudes,
-            color: widget.color ?? Theme.of(context).colorScheme.primary,
+            color: widget.color ?? Brand.ozean,
             breath: _breath.value,
           ),
         ),
@@ -103,47 +105,49 @@ class _WaveformPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = color
-      ..style = PaintingStyle.fill;
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round;
 
     switch (mode) {
       case WaveformMode.idle:
-        _drawLine(canvas, size, color.withValues(alpha: 0.7), 4);
+        _drawLine(canvas, size, color.withValues(alpha: 0.7));
       case WaveformMode.listening:
-        _drawBars(canvas, size, paint, amplitudes);
+        final level = amplitudes.isEmpty ? 0.0 : amplitudes.last;
+        if (level <= 0.01) {
+          _drawLine(canvas, size, color.withValues(alpha: 0.7));
+          return;
+        }
+        _drawWave(canvas, size, paint,
+            level: level.clamp(0.3, 0.9).toDouble(), phase: breath * 2 * pi);
       case WaveformMode.processing:
       case WaveformMode.speaking:
-        // Breathing single line: the waveform carries through processing.
-        final amplitude = 0.12 + 0.10 * sin(breath * 2 * pi);
-        _drawBars(canvas, size, paint, [amplitude, amplitude * 0.6, amplitude, amplitude * 0.6, amplitude]);
+        _drawWave(canvas, size, paint,
+            level: 0.12 + 0.10 * sin(breath * 2 * pi), phase: breath * 2 * pi);
     }
   }
 
-  void _drawLine(Canvas canvas, Size size, Color color, double strokeWidth) {
+  void _drawLine(Canvas canvas, Size size, Color color) {
     final paint = Paint()
       ..color = color
-      ..strokeWidth = strokeWidth
+      ..strokeWidth = 4
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(Offset(0, size.height / 2), Offset(size.width, size.height / 2), paint);
   }
 
-  void _drawBars(Canvas canvas, Size size, Paint paint, List<double> amplitudes) {
-    if (amplitudes.isEmpty) {
-      _drawLine(canvas, size, color.withValues(alpha: 0.7), 4);
-      return;
+  /// One smooth sine line across the width: 2.5 full waves, tapered by
+  /// sin(pi*x/w) so the ends fall to the centre line. No text is drawn here.
+  void _drawWave(Canvas canvas, Size size, Paint paint,
+      {required double level, required double phase}) {
+    final path = Path()..moveTo(0, size.height / 2);
+    for (var x = 0.0; x <= size.width; x += 3) {
+      final t = x / size.width;
+      final taper = sin(pi * t);
+      final y = size.height / 2 +
+          sin(phase + t * 2.5 * 2 * pi) * level * size.height * 0.38 * taper;
+      path.lineTo(x, y);
     }
-    final barCount = amplitudes.length;
-    final barWidth = size.width / (barCount * 1.6);
-    for (var i = 0; i < barCount; i++) {
-      final barHeight = max(6.0, amplitudes[i] * size.height * 0.8);
-      final x = i * barWidth * 1.6 + barWidth / 2;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(x, size.height / 2), width: barWidth, height: barHeight),
-          const Radius.circular(6),
-        ),
-        paint,
-      );
-    }
+    canvas.drawPath(path, paint);
   }
 
   @override

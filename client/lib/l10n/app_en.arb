@@ -75,7 +75,6 @@
   "skip": "Later — offline only",
   "offlineOnlyHint": "Both switches off = offline mode. You can start this way.",
   "idleHint": "Tap and hold to speak",
-  "heardLabel": "I heard:",
   "retry": "Try again",
   "confidenceValue": "Confidence",
   "outputSection": "OUTPUT",

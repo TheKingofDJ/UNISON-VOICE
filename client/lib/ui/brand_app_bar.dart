@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 /// App bar with the mini brand icon. Every screen except Talk shows a back
 /// button next to the logo (approved design, 24.12.2026).
@@ -25,7 +26,7 @@ class _BackWithLogo extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const BackButton(),
+        BackButton(onPressed: () => context.canPop() ? context.pop() : context.go('/')),
         const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: _BrandIcon()),
       ],
     );

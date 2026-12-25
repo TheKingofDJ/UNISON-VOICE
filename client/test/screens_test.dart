@@ -75,14 +75,30 @@ class _StubService implements SpeechTranslationService {
 void main() {
   testWidgets('Talk screen shows hold-to-talk and waveform, then processing', (tester) async {
     final controller = TalkController(router: _StubRouter(), cloudConsent: true);
+    addTearDown(controller.dispose);
     await tester.pumpWidget(_wrap(TalkScreen(controller: controller, onResult: () {})));
 
     expect(find.text('Halten zum Sprechen'), findsOneWidget);
     expect(find.byIcon(Icons.mic), findsOneWidget);
 
     await tester.press(find.byType(FilledButton).first);
-    await tester.pumpAndSettle();
+    // onPressed fires on the first pump; the rebuild + 90 ms frame timer need
+    // a few more (the periodic timer never lets pumpAndSettle settle while held).
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     expect(find.text('Ich höre zu …'), findsOneWidget);
+
+    // Release: stop the periodic frame timer before the test ends.
+    expect(find.text('Ich höre zu …'), findsOneWidget);
+
+    // Release via the controller: cancels the periodic frame timer (the
+    // gesture-arena tap path is verified manually on a real device).
+    controller.stopListening();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Ich verarbeite …') /* or result */, findsWidgets);
   });
 
   testWidgets('offline consent shows the offline badge', (tester) async {

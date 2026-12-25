@@ -545,12 +545,6 @@ abstract class AppLocalizations {
   /// **'Tippe und halte, um zu sprechen'**
   String get idleHint;
 
-  /// No description provided for @heardLabel.
-  ///
-  /// In de, this message translates to:
-  /// **'Ich habe gehört:'**
-  String get heardLabel;
-
   /// No description provided for @retry.
   ///
   /// In de, this message translates to:
