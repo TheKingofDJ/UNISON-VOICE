@@ -41,6 +41,9 @@ flutter:
     - family: Manrope
       fonts:
         - asset: assets/fonts/Manrope.ttf
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto.ttf
     - family: Fraunces
       fonts:
         - asset: assets/fonts/Fraunces-Italic.ttf

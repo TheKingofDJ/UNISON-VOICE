@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import '../controller/talk_controller.dart';
 import 'cloud_service.dart';
 import 'connectivity.dart';
 import 'offline_service.dart';
 import 'phrase_matcher.dart';
+import 'audio_capture.dart';
 import 'record_capture.dart';
 import 'service_router.dart';
 import 'system_voice_tts.dart';
@@ -34,5 +37,9 @@ TalkController defaultTalkController({bool cloudConsent = true}) {
     connectivity: buildProbe(Uri.parse('http://$_serverHost/health')),
     ackTimeout: const Duration(milliseconds: 1200), // v3 ACK guard (configurable)
   );
-  return TalkController(router: router, cloudConsent: cloudConsent, capture: RecordAudioCapture());
+  // Mic capture per platform: the record package has no web implementation,
+  // so the browser keeps the synthetic source until the getUserMedia capture
+  // lands (handover task 7c). Mobile uses the real microphone.
+  final AudioCapture capture = kIsWeb ? SyntheticAudioCapture() : RecordAudioCapture();
+  return TalkController(router: router, cloudConsent: cloudConsent, capture: capture);
 }

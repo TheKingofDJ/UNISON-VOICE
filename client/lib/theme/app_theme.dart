@@ -35,6 +35,9 @@ abstract final class AppTheme {
     );
     final base = ThemeData(
       useMaterial3: true,
+      // Global fallback: prevents the web engine from fetching Roboto from
+      // fonts.gstatic.com (self-hosted fonts only).
+      fontFamily: AppTypography.manrope,
       brightness: Brightness.light,
       scaffoldBackgroundColor: Brand.weiss,
       colorScheme: scheme,
