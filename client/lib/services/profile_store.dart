@@ -21,6 +21,11 @@ class ProfileStoreFactory {
   static const _dbKeyStorageKey = 'profile_db_key';
   static final Random _random = Random.secure();
 
+  String? _lastKey;
+
+  /// The DB key (for opening the separate training store with the same key).
+  String? get lastKey => _lastKey;
+
   Future<LocalStore> open() async {
     if (kIsWeb) {
       final store = InMemoryLocalStore();
@@ -35,6 +40,7 @@ class ProfileStoreFactory {
           .join();
       await keyStore.write(_dbKeyStorageKey, key);
     }
+    _lastKey = key;
     final store = SqlcipherLocalStore(dbPath: 'unison_profile', key: key);
     await store.open();
     return store;

@@ -160,6 +160,11 @@ class AccountsStore:
         when they exist (personal models, Phase 4)."""
         self._guard_last_admin(user_id)
         db = self.connect()
+        # Re-issue the invitation slot BEFORE the user row disappears (the
+        # subquery resolves the username).
+        db.execute(
+            "UPDATE invitations SET used_by = NULL WHERE used_by = "
+            "(SELECT id FROM users WHERE id = ?)", (user_id,))
         db.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
         db.execute("DELETE FROM reset_codes WHERE username IN "
                    "(SELECT username FROM users WHERE id = ?)", (user_id,))
@@ -212,9 +217,13 @@ class AccountsStore:
                 (username, hash_password(password), "user", now.isoformat()),
             )
             user_id = cur.lastrowid
-            db.execute(
-                "UPDATE invitations SET used_by = ? WHERE id = ?", (user_id, row["id"]),
+            claimed = db.execute(
+                "UPDATE invitations SET used_by = ? WHERE id = ? AND used_by IS NULL",
+                (user_id, row["id"]),
             )
+            if claimed.rowcount != 1:
+                db.rollback()
+                return "invalid_invite"
             db.commit()
             return user_id
         except sqlite3.IntegrityError:

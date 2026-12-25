@@ -4,6 +4,8 @@ per-user stores these handlers never touch. No impersonation exists."""
 import pyotp
 from fastapi import APIRouter, HTTPException, Request, Response
 
+from app.auth.rate_limit import RateLimiter
+
 from app.auth.passwords import new_token, sha256_hex
 
 INVITE_LIMIT = 20  # per day per admin (checked via audit entries)
@@ -11,9 +13,10 @@ INVITE_LIMIT = 20  # per day per admin (checked via audit entries)
 
 def create_admin_router(store) -> APIRouter:
     router = APIRouter(prefix="/admin")
+    enroll_limit = RateLimiter(limit=5, window_s=15 * 60)
 
     def _require_admin(request: Request) -> dict:
-        token = request.cookies.get("session_token") or request.headers.get("x-session-token")
+        token = request.cookies.get("__Host-session_token") or request.headers.get("x-session-token")
         user = store.resolve_session(token) if token else None
         if user is None:
             raise HTTPException(status_code=401, detail="unauthorized")
@@ -29,12 +32,15 @@ def create_admin_router(store) -> APIRouter:
         """Enrollment needs the admin role but NOT a verified TOTP — it is the
         step that establishes the second factor. Re-enrollment NEVER returns
         the existing secret: it requires the current TOTP code and rotates."""
-        token = request.cookies.get("session_token") or request.headers.get("x-session-token")
+        token = request.cookies.get("__Host-session_token") or request.headers.get("x-session-token")
         user = store.resolve_session(token) if token else None
         if user is None or user["role"] != "admin":
             raise HTTPException(status_code=403, detail="forbidden")
         existing = user.get("totp_secret")
         if existing:
+            ip = request.client.host if request.client else "local"
+            if not enroll_limit.allow(f"enroll:{user['username']}:{ip}"):
+                raise HTTPException(status_code=429, detail="rate_limited")
             current = ((body or {}).get("current_code") or "")
             if not pyotp.TOTP(existing).verify(current, valid_window=1):
                 raise HTTPException(status_code=409, detail="already_enrolled")
@@ -96,8 +102,7 @@ def create_admin_router(store) -> APIRouter:
         if user is None:
             raise HTTPException(status_code=404, detail="not_found")
         try:
-            store.mark_invitation_reissuable(user["username"])
-            store.delete_user(user_id)
+            store.delete_user(user_id)  # guard + invite reissue inside
         except ValueError:
             raise HTTPException(status_code=409, detail="last_admin")
         # Pseudonymous tombstone: no username in the audit trail.

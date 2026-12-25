@@ -81,7 +81,10 @@ class _AppScopeState extends State<AppScope> {
       // Falls back to the in-memory store when SQLCipher cannot open
       // (tests, web, missing native libs) — nothing persists then.
       try {
-        final key = await opened.setting('profile_db_key') ?? 'unison_dev_key';
+        final factory = widget.store == null ? ProfileStoreFactory() : null;
+        final key = factory?.lastKey ??
+            await opened.setting('profile_db_key') ??
+            'unison_dev_key'; // tests inject their own store; key unused there
         final training = SqlcipherTrainingStore(dbPath: 'unison_profile', key: key);
         await training.open();
         _training = training;

@@ -2,6 +2,7 @@
 logout, me, TOTP upgrade, reset. Sessions ride an HttpOnly cookie (web) or
 the X-Session-Token header (mobile)."""
 import pyotp
+
 from fastapi import APIRouter, HTTPException, Request, Response
 
 from app.auth.passwords import new_token, sha256_hex, verify_password
@@ -26,6 +27,7 @@ def create_auth_router(store) -> APIRouter:
     signup_limit = RateLimiter(limit=20, window_s=60 * 60)
     reset_limit = RateLimiter(limit=5, window_s=60 * 60)
     totp_limit = RateLimiter(limit=5, window_s=60 * 15)
+    enroll_limit = RateLimiter(limit=5, window_s=60 * 15)
     delete_limit = RateLimiter(limit=5, window_s=60 * 15)
 
     def _session_token(request: Request) -> str | None:
@@ -109,7 +111,8 @@ def create_auth_router(store) -> APIRouter:
         token = _session_token(request)
         if token:
             store.revoke_session(token)
-        response.delete_cookie("__Host-session_token", path="/")
+        response.delete_cookie("__Host-session_token", path="/", secure=True,
+                               httponly=True, samesite="strict")
         return Response(status_code=204)
 
     @router.get("/me")
@@ -141,12 +144,15 @@ def create_auth_router(store) -> APIRouter:
         stored = user["password_hash"]
         if not verify_password(stored, body.get("password") or ""):
             raise HTTPException(status_code=401, detail="invalid_credentials")
+        try:
+            store.delete_user(user["id"])  # guard + invite reissue inside
+        except ValueError:
+            raise HTTPException(status_code=409, detail="last_admin")
         store.revoke_all_sessions(user["id"])
-        store.mark_invitation_reissuable(user["username"])
-        store.delete_user(user["id"])
         # Pseudonymous tombstone: no username in the audit trail.
         store.audit("account_deleted", "user", "self-service deletion confirmed by password")
-        response.delete_cookie("__Host-session_token", path="/")
+        response.delete_cookie("__Host-session_token", path="/", secure=True,
+                               httponly=True, samesite="strict")
         return {"deleted": True}
 
     @router.post("/reset")
@@ -154,10 +160,10 @@ def create_auth_router(store) -> APIRouter:
         username = (body.get("username") or "").strip()
         if not reset_limit.allow(f"reset:{username}"):
             raise HTTPException(status_code=429, detail="rate_limited")
-        code = body.get("reset_code") or ""
         new_password = body.get("new_password") or ""
-        if len(new_password) < 12:
+        if len(new_password) < 12 or len(new_password) > 128:
             raise HTTPException(status_code=422, detail="weak_password")
+        code = body.get("reset_code") or ""
         if not store.consume_reset_code(username, code):
             raise HTTPException(status_code=403, detail="invalid_reset_code")
         user = store.get_user(username)
