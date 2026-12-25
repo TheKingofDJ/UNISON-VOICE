@@ -83,6 +83,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               body: l10n.consentSharedBody,
               granted: controller.sharedAllowed,
               onChanged: null,
+              enabled: false,
             ),
             const SizedBox(height: 16),
             Text(l10n.offlineOnlyHint, style: Theme.of(context).textTheme.bodySmall),
@@ -140,12 +141,14 @@ class _ConsentCard extends StatelessWidget {
     required this.body,
     required this.granted,
     this.onChanged,
+    this.enabled = true,
   });
 
   final String title;
   final String body;
   final bool granted;
   final ValueChanged<bool>? onChanged;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -160,7 +163,7 @@ class _ConsentCard extends StatelessWidget {
             Text(body, style: Theme.of(context).textTheme.bodyMedium),
             const SizedBox(height: 8),
             // Nothing pre-selected (Z-09); the label mirrors the stored value.
-            BrandSwitch(value: granted, onChanged: onChanged ?? (_) {}),
+            BrandSwitch(value: granted, onChanged: onChanged ?? (_) {}, enabled: enabled),
           ],
         ),
       ),

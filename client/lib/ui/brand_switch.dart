@@ -7,10 +7,11 @@ import '../theme/brand.dart';
 /// "Nicht erlaubt"; ON = Petrol track, knob right, "Erlaubt". The label always
 /// matches the stored value (tested both directions).
 class BrandSwitch extends StatelessWidget {
-  const BrandSwitch({required this.value, required this.onChanged, super.key});
+  const BrandSwitch({required this.value, required this.onChanged, this.enabled = true, super.key});
 
   final bool value;
   final ValueChanged<bool> onChanged;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -20,9 +21,8 @@ class BrandSwitch extends StatelessWidget {
       children: [
         Switch(
           value: value,
-          onChanged: onChanged,
+          onChanged: enabled ? onChanged : null,
           activeTrackColor: Brand.petrol,
-          activeThumbImage: null,
         ),
         const SizedBox(width: 8),
         AnimatedSwitcher(
