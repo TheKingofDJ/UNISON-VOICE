@@ -11,6 +11,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket
 
 from app.config import Settings
+from app.auth.routes import create_auth_router
+from app.auth.store import AccountsStore
 from app.services import Services, build_services
 from app.ws import translate_ws
 
@@ -37,11 +39,22 @@ async def lifespan(app: FastAPI):
     services = None
 
 
-def create_app(override_settings: Settings | None = None) -> FastAPI:
+def create_app(override_settings: Settings | None = None,
+               accounts_store: AccountsStore | None = None) -> FastAPI:
     global settings, services
     if override_settings is not None:
         settings = override_settings
     app = FastAPI(title="Unison Voice Cloud Pipeline", lifespan=lifespan)
+
+    if accounts_store is None:
+        from pathlib import Path
+        Path("server/data").mkdir(parents=True, exist_ok=True)
+        accounts_store = AccountsStore("server/data/accounts.db")
+    accounts = accounts_store
+    accounts.init_schema()
+    app.include_router(create_auth_router(accounts))
+    from app.auth.admin import create_admin_router
+    app.include_router(create_admin_router(accounts))
 
     @app.get("/health")
     async def health() -> dict:
@@ -51,6 +64,7 @@ def create_app(override_settings: Settings | None = None) -> FastAPI:
             "normalizer": settings.normalizer_backend,
             "tts": settings.tts_backend,
             "tts_ready": services.tts.ready if services else False,
+            "auth": True,
         }
 
     @app.websocket("/ws/translate")

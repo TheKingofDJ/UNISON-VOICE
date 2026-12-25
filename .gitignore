@@ -23,6 +23,9 @@ weights/
 whisper_cache/
 llm_cache/
 
+# Accounts DB (server runtime data)
+server/data/
+
 # Secrets / environment
 .env
 .env.*
