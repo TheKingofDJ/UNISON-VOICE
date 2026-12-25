@@ -81,7 +81,9 @@ class AuthService {
   }
 
   /// Self-service account deletion (server confirms the password).
-  Future<bool> deleteAccount(String username, String password) async {
+  /// Returns null on success, or the reason ('invalid_credentials',
+  /// 'rate_limited', 'offline') so the UI can keep local data and say why.
+  Future<String?> deleteAccount(String username, String password) async {
     try {
       final response = await _http.post(
         Uri.parse('$baseUrl/auth/me/delete'),
@@ -90,11 +92,14 @@ class AuthService {
       ).timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
         await _clearToken();
-        return true;
+        return null;
       }
-      return false;
+      final detail = response.body.isNotEmpty
+          ? (jsonDecode(response.body)['detail']?.toString() ?? '')
+          : '';
+      return detail.isEmpty ? 'error' : detail;
     } on Exception {
-      return false;
+      return 'offline'; // keep everything; the user retries when online
     }
   }
 

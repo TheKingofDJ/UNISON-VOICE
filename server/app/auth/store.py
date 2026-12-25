@@ -4,8 +4,10 @@ Plain SQL on SQLite for the prototype (portable to PostgreSQL later). The
 accounts DB is separate from every user-content store by design — admin
 tables never join audio, transcripts, glossaries or corrections.
 """
+import os
 import sqlite3
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from app.auth.passwords import hash_password, new_token, sha256_hex
 
@@ -21,11 +23,33 @@ def _now() -> datetime:
 
 
 class AccountsStore:
-    def __init__(self, db_path: str) -> None:
+    def __init__(self, db_path: str, key_dir: str | None = None) -> None:
         self.db_path = db_path
         self._conn: sqlite3.Connection | None = None
         # Injectable clock for expiry tests.
         self.clock = _now
+        # TOTP secrets are encrypted at rest; the key lives in a sidecar file
+        # OUTSIDE the database (compromise of accounts.db alone is not enough).
+        self._key_dir = Path(key_dir) if key_dir else Path(db_path).parent
+        self._fernet = None
+
+    def _crypto(self):
+        if self._fernet is None:
+            from cryptography.fernet import Fernet
+            key_file = self._key_dir / "totp.key"
+            if key_file.exists():
+                key = key_file.read_bytes()
+            else:
+                key = Fernet.generate_key()
+                key_file.write_bytes(key)
+            self._fernet = Fernet(key)
+        return self._fernet
+
+    def _encrypt(self, value: str) -> str:
+        return self._crypto().encrypt(value.encode()).decode()
+
+    def _decrypt(self, value: str) -> str:
+        return self._crypto().decrypt(value.encode()).decode()
 
     def connect(self) -> sqlite3.Connection:
         if self._conn is None:
@@ -97,13 +121,23 @@ class AccountsStore:
         row = self.connect().execute(
             "SELECT * FROM users WHERE username = ?", (username,)
         ).fetchone()
-        return dict(row) if row else None
+        if row is None:
+            return None
+        user = dict(row)
+        if user.get("totp_secret"):
+            user["totp_secret"] = self._decrypt(user["totp_secret"])
+        return user
 
     def get_user_by_id(self, user_id: int) -> dict | None:
         row = self.connect().execute(
             "SELECT * FROM users WHERE id = ?", (user_id,)
         ).fetchone()
-        return dict(row) if row else None
+        if row is None:
+            return None
+        user = dict(row)
+        if user.get("totp_secret"):
+            user["totp_secret"] = self._decrypt(user["totp_secret"])
+        return user
 
     def set_password(self, user_id: int, password: str) -> None:
         db = self.connect()
@@ -114,6 +148,7 @@ class AccountsStore:
         db.commit()
 
     def deactivate_user(self, user_id: int) -> None:
+        self._guard_last_admin(user_id)
         db = self.connect()
         db.execute("UPDATE users SET active = 0 WHERE id = ?", (user_id,))
         db.commit()
@@ -123,12 +158,26 @@ class AccountsStore:
         """GDPR cascade: user row, sessions, reset codes. Content stores are
         separate and keyed by user_id — they are deleted by the same cascade
         when they exist (personal models, Phase 4)."""
+        self._guard_last_admin(user_id)
         db = self.connect()
         db.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
         db.execute("DELETE FROM reset_codes WHERE username IN "
                    "(SELECT username FROM users WHERE id = ?)", (user_id,))
         db.execute("DELETE FROM users WHERE id = ?", (user_id,))
         db.commit()
+
+    def _guard_last_admin(self, user_id: int) -> None:
+        row = self.connect().execute(
+            "SELECT role, active FROM users WHERE id = ?", (user_id,)
+        ).fetchone()
+        if row is None or row["role"] != "admin" or not row["active"]:
+            return
+        others = self.connect().execute(
+            "SELECT COUNT(*) c FROM users WHERE role = 'admin' AND active = 1 AND id != ?",
+            (user_id,),
+        ).fetchone()["c"]
+        if others == 0:
+            raise ValueError("last_admin")
 
     # -- invitations ------------------------------------------------------
 
@@ -140,6 +189,37 @@ class AccountsStore:
              (self.clock() + INVITE_TTL).isoformat()),
         )
         db.commit()
+
+    def signup_with_invitation(self, username: str, password: str,
+                               code: str) -> int | str:
+        """Atomic: consume the invite and create the user in ONE transaction.
+        Returns the new user id, or the rejection reason string."""
+        db = self.connect()
+        try:
+            row = db.execute(
+                "SELECT * FROM invitations WHERE code_hash = ?", (sha256_hex(code),)
+            ).fetchone()
+            if (row is None or row["used_by"] is not None
+                    or datetime.fromisoformat(row["expires_at"]) < self.clock()):
+                db.rollback()
+                return "invalid_invite"
+            if self.get_user(username) is not None:
+                db.rollback()
+                return "username_taken"
+            now = self.clock()
+            cur = db.execute(
+                "INSERT INTO users (username, password_hash, role, created_at) VALUES (?,?,?,?)",
+                (username, hash_password(password), "user", now.isoformat()),
+            )
+            user_id = cur.lastrowid
+            db.execute(
+                "UPDATE invitations SET used_by = ? WHERE id = ?", (user_id, row["id"]),
+            )
+            db.commit()
+            return user_id
+        except sqlite3.IntegrityError:
+            db.rollback()
+            return "username_taken"
 
     def consume_invitation(self, code: str) -> int | None:
         """Marks the invitation used and returns the inviting admin's id."""
@@ -253,14 +333,21 @@ class AccountsStore:
         return code
 
     def consume_reset_code(self, username: str, code: str) -> bool:
+        """Atomic: marks the code used in the same statement that checks it
+        (conditional UPDATE), so concurrent resets cannot share one code.
+        Also invalidates every OTHER outstanding code for the username."""
         db = self.connect()
-        row = db.execute(
-            "SELECT * FROM reset_codes WHERE code_hash = ? AND username = ?",
-            (sha256_hex(code), username),
-        ).fetchone()
-        if row is None or row["used"] or datetime.fromisoformat(row["expires_at"]) < self.clock():
+        now = self.clock().isoformat()
+        cursor = db.execute(
+            "UPDATE reset_codes SET used = 1 WHERE code_hash = ? AND username = ? "
+            "AND used = 0 AND expires_at > ?",
+            (sha256_hex(code), username, now),
+        )
+        db.commit()
+        if cursor.rowcount != 1:
             return False
-        db.execute("UPDATE reset_codes SET used = 1 WHERE code_hash = ?", (row["code_hash"],))
+        db.execute("UPDATE reset_codes SET used = 1 WHERE username = ? AND used = 0",
+                   (username,))
         db.commit()
         return True
 
@@ -294,5 +381,6 @@ class AccountsStore:
 
     def set_totp_secret(self, user_id: int, secret: str) -> None:
         db = self.connect()
-        db.execute("UPDATE users SET totp_secret = ? WHERE id = ?", (secret, user_id))
+        db.execute("UPDATE users SET totp_secret = ? WHERE id = ?",
+                   (self._encrypt(secret), user_id))
         db.commit()

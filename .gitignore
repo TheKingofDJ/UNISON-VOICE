@@ -25,6 +25,7 @@ llm_cache/
 
 # Accounts DB (server runtime data)
 server/data/
+server/**/totp.key
 
 # Secrets / environment
 .env

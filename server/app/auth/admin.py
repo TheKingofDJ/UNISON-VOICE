@@ -24,22 +24,22 @@ def create_admin_router(store) -> APIRouter:
         request.state.session_token = token
         return user
 
-    def _enroll_secret_if_missing(user: dict) -> str:
-        if user.get("totp_secret"):
-            return user["totp_secret"]
-        secret = pyotp.random_base32()
-        store.set_totp_secret(user["id"], secret)
-        return secret
-
     @router.post("/totp/enroll")
-    def enroll(request: Request):
-        # Enrollment needs the admin role but NOT a verified TOTP — it is the
-        # step that establishes the second factor.
+    def enroll(body: dict | None = None, request: Request = None):
+        """Enrollment needs the admin role but NOT a verified TOTP — it is the
+        step that establishes the second factor. Re-enrollment NEVER returns
+        the existing secret: it requires the current TOTP code and rotates."""
         token = request.cookies.get("session_token") or request.headers.get("x-session-token")
         user = store.resolve_session(token) if token else None
         if user is None or user["role"] != "admin":
             raise HTTPException(status_code=403, detail="forbidden")
-        secret = _enroll_secret_if_missing(user)
+        existing = user.get("totp_secret")
+        if existing:
+            current = ((body or {}).get("current_code") or "")
+            if not pyotp.TOTP(existing).verify(current, valid_window=1):
+                raise HTTPException(status_code=409, detail="already_enrolled")
+        secret = pyotp.random_base32()
+        store.set_totp_secret(user["id"], secret)
         return {"secret": secret, "otpauth": pyotp.TOTP(secret).provisioning_uri(
             name=user["username"], issuer_name="UnisonVoiceAdmin")}
 
@@ -82,7 +82,10 @@ def create_admin_router(store) -> APIRouter:
         user = store.get_user_by_id(user_id)
         if user is None:
             raise HTTPException(status_code=404, detail="not_found")
-        store.deactivate_user(user_id)
+        try:
+            store.deactivate_user(user_id)
+        except ValueError:
+            raise HTTPException(status_code=409, detail="last_admin")
         store.audit("user_deactivated", admin["username"], "user deactivated")
         return Response(status_code=204)
 
@@ -92,8 +95,11 @@ def create_admin_router(store) -> APIRouter:
         user = store.get_user_by_id(user_id)
         if user is None:
             raise HTTPException(status_code=404, detail="not_found")
-        store.mark_invitation_reissuable(user["username"])
-        store.delete_user(user_id)
+        try:
+            store.mark_invitation_reissuable(user["username"])
+            store.delete_user(user_id)
+        except ValueError:
+            raise HTTPException(status_code=409, detail="last_admin")
         # Pseudonymous tombstone: no username in the audit trail.
         store.audit("user_deleted", admin["username"], "account and data deleted")
         return Response(status_code=204)

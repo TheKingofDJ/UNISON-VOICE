@@ -1,12 +1,10 @@
 """Auth routes: signup (invite), login (uniform errors + dummy verify),
 logout, me, TOTP upgrade, reset. Sessions ride an HttpOnly cookie (web) or
 the X-Session-Token header (mobile)."""
-import secrets
-
 import pyotp
 from fastapi import APIRouter, HTTPException, Request, Response
 
-from app.auth.passwords import sha256_hex, verify_password
+from app.auth.passwords import new_token, sha256_hex, verify_password
 from app.auth.rate_limit import RateLimiter
 
 # Constant-time dummy hash for unknown usernames (same Argon2 cost either way).
@@ -17,7 +15,7 @@ def _dummy_hash() -> str:
     global _DUMMY_HASH
     if _DUMMY_HASH is None:
         from app.auth.passwords import hash_password
-        _DUMMY_HASH = hash_password(secrets.token_urlsafe(18))
+        _DUMMY_HASH = hash_password(new_token())
     return _DUMMY_HASH
 
 
@@ -27,6 +25,8 @@ def create_auth_router(store) -> APIRouter:
     login_limit = RateLimiter(limit=5, window_s=15 * 60)
     signup_limit = RateLimiter(limit=20, window_s=60 * 60)
     reset_limit = RateLimiter(limit=5, window_s=60 * 60)
+    totp_limit = RateLimiter(limit=5, window_s=60 * 15)
+    delete_limit = RateLimiter(limit=5, window_s=60 * 15)
 
     def _session_token(request: Request) -> str | None:
         header = request.headers.get("x-session-token")
@@ -60,18 +60,18 @@ def create_auth_router(store) -> APIRouter:
             raise HTTPException(status_code=422, detail="adult_confirmation_required")
         if not (3 <= len(username) <= 32) or not username.isalnum():
             raise HTTPException(status_code=422, detail="invalid_username")
-        if len(password) < 12:
+        # Max password length caps Argon2 input (DoS surface).
+        if len(password) < 12 or len(password) > 128:
             raise HTTPException(status_code=422, detail="weak_password")
-        if store.get_user(username) is not None:
+        # Atomic: validate + consume the invite and create the user in one
+        # store call so two concurrent signups can never share one invite.
+        created = store.signup_with_invitation(username, password,
+                                               body.get("invite_code") or "")
+        if created == "username_taken":
             raise HTTPException(status_code=409, detail="username_taken")
-        if store.consume_invitation(body.get("invite_code") or "") is None:
+        if created == "invalid_invite":
             raise HTTPException(status_code=403, detail="invalid_invite")
-        user_id = store.create_user(username, password)
-        store.connect().execute(
-            "UPDATE invitations SET used_by = ? WHERE code_hash = ?",
-            (user_id, sha256_hex(body.get("invite_code") or "")),
-        )
-        store.connect().commit()
+        user_id = created
         token = store.create_session(user_id)
         store.audit("signup", "invitee", "account created via invitation")
         _set_session_cookie(response, token)
@@ -81,16 +81,16 @@ def create_auth_router(store) -> APIRouter:
     def login(body: dict, request: Request, response: Response):
         username = (body.get("username") or "").strip()
         password = body.get("password") or ""
-        key = f"login:{username}:{request.client.host if request.client else 'local'}"
-        if not login_limit.allow(key):
+        # Per-IP limit: one address cannot spray unlimited usernames.
+        ip = request.client.host if request.client else "local"
+        if not login_limit.allow(f"login:{ip}"):
             raise HTTPException(status_code=429, detail="rate_limited")
         user = store.get_user(username)
         stored = user["password_hash"] if user else _dummy_hash()
+        # Exactly one Argon2 verification for known AND unknown users
+        # (constant-time shape; no username disclosure via timing).
         ok = verify_password(stored, password)
-        if user is None:
-            verify_password(_dummy_hash(), password)  # constant-time shape
-            ok = False
-        if not ok or not user["active"]:
+        if not ok or user is None or not user["active"]:
             raise HTTPException(status_code=401, detail="invalid_credentials")
         token = store.create_session(user["id"])
         store.audit("login", "user", "session created")
@@ -112,6 +112,9 @@ def create_auth_router(store) -> APIRouter:
     @router.post("/totp")
     def totp(body: dict, request: Request):
         user = _require_user(request)
+        ip = request.client.host if request.client else "local"
+        if not totp_limit.allow(f"totp:{user['username']}:{ip}"):
+            raise HTTPException(status_code=429, detail="rate_limited")
         secret = user.get("totp_secret")
         if not secret:
             raise HTTPException(status_code=400, detail="totp_not_enrolled")
@@ -124,6 +127,9 @@ def create_auth_router(store) -> APIRouter:
     @router.post("/me/delete")
     def delete_me(body: dict, request: Request):
         user = _require_user(request)
+        ip = request.client.host if request.client else "local"
+        if not delete_limit.allow(f"delete:{user['username']}:{ip}"):
+            raise HTTPException(status_code=429, detail="rate_limited")
         stored = user["password_hash"]
         if not verify_password(stored, body.get("password") or ""):
             raise HTTPException(status_code=401, detail="invalid_credentials")

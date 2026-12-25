@@ -6,6 +6,7 @@ import '../l10n/app_localizations.dart';
 import '../services/auth_service.dart';
 import '../services/local_store.dart';
 import '../services/training_sample.dart';
+import '../services/device_identity.dart';
 import 'login_screen.dart';
 import 'my_data_screen.dart';
 import 'legal_screen.dart';
@@ -335,9 +336,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (confirmed != true) return;
-    // Server deletion (password confirmed server-side), then local wipe.
-    await widget.authService.deleteAccount(_accountName!, password.text);
+    // Server deletion FIRST: on wrong password or offline, keep everything
+    // and show why (security-review fix). Local wipe only after confirmation.
+    final error = await widget.authService.deleteAccount(_accountName!, password.text);
+    if (error != null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(error == 'offline' ? l10n.authErrorOffline : l10n.authErrorGeneric),
+      ));
+      return;
+    }
+    // Server confirmed: wipe everything local — profile store, training
+    // samples, stored DB key, consents.
     await widget.store.deleteAllData();
+    await widget.profileStore.deleteAllForUser(widget.pseudonym);
+    await widget.store.deleteAllData(); // settings/consents live here too
+    final keyStore = SecureKeyValueStore();
+    await keyStore.delete('profile_db_key');
+    await keyStore.delete('account_session_token');
     await widget.consent.withdrawAll();
     if (mounted) setState(() => _accountName = null);
   }
