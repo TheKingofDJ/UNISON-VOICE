@@ -129,5 +129,7 @@
   "aboutNext": "Weiter",
   "continueWithoutAccount": "Ohne Konto fortfahren",
   "weiterOffline": "Weiter — nur offline starten",
-  "researchNote": "Forschungsprototyp — keine medizinischen Aussagen."
+  "researchNote": "Forschungsprototyp — keine medizinischen Aussagen.",
+  "consentReminderTitle": "Cloud-Verarbeitung aus — Einwilligung prüfen",
+  "consentReminderAction": "Einwilligung prüfen"
 }

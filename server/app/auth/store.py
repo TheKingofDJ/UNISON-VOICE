@@ -102,6 +102,14 @@ class AccountsStore:
                 actor TEXT NOT NULL,
                 detail TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS consent_choices (
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                key TEXT NOT NULL,
+                granted INTEGER NOT NULL,
+                version TEXT NOT NULL,
+                at TEXT NOT NULL,
+                PRIMARY KEY (user_id, key)
+            );
             """
         )
         db.commit()
@@ -168,8 +176,34 @@ class AccountsStore:
         db.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
         db.execute("DELETE FROM reset_codes WHERE username IN "
                    "(SELECT username FROM users WHERE id = ?)", (user_id,))
+        db.execute("DELETE FROM consent_choices WHERE user_id = ?", (user_id,))
         db.execute("DELETE FROM users WHERE id = ?", (user_id,))
         db.commit()
+
+    # -- consent choices ---------------------------------------------------
+
+    ALLOWED_CONSENT_KEYS = (
+        "consent_cloud", "consent_store", "consent_recordings", "consent_shared",
+    )
+
+    def set_consents(self, user_id: int, choices: list[dict]) -> None:
+        db = self.connect()
+        for c in choices:
+            db.execute(
+                "INSERT INTO consent_choices (user_id, key, granted, version, at) "
+                "VALUES (?,?,?,?,?) ON CONFLICT(user_id, key) DO UPDATE SET "
+                "granted=excluded.granted, version=excluded.version, at=excluded.at",
+                (user_id, c["key"], 1 if c["granted"] else 0, c["version"],
+                 self.clock().isoformat()),
+            )
+        db.commit()
+
+    def get_consents(self, user_id: int) -> list[dict]:
+        rows = self.connect().execute(
+            "SELECT key, granted, version, at FROM consent_choices "
+            "WHERE user_id = ? ORDER BY key", (user_id,)).fetchall()
+        return [{"key": r["key"], "granted": bool(r["granted"]),
+                 "version": r["version"], "at": r["at"]} for r in rows]
 
     def _guard_last_admin(self, user_id: int) -> None:
         row = self.connect().execute(

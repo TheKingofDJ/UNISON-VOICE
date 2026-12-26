@@ -426,4 +426,11 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get researchNote =>
       'Forschungsprototyp — keine medizinischen Aussagen.';
+
+  @override
+  String get consentReminderTitle =>
+      'Cloud-Verarbeitung aus — Einwilligung prüfen';
+
+  @override
+  String get consentReminderAction => 'Einwilligung prüfen';
 }

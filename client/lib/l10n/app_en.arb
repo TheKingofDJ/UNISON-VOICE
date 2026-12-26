@@ -129,5 +129,7 @@
   "aboutNext": "Continue",
   "continueWithoutAccount": "Continue without an account",
   "weiterOffline": "Continue — offline start",
-  "researchNote": "Research prototype — no medical claims."
+  "researchNote": "Research prototype — no medical claims.",
+  "consentReminderTitle": "Cloud processing off — review consent",
+  "consentReminderAction": "Review consent"
 }

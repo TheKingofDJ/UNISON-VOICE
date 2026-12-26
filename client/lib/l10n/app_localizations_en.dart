@@ -419,4 +419,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get researchNote => 'Research prototype — no medical claims.';
+
+  @override
+  String get consentReminderTitle => 'Cloud processing off — review consent';
+
+  @override
+  String get consentReminderAction => 'Review consent';
 }

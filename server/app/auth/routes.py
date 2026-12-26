@@ -120,6 +120,27 @@ def create_auth_router(store) -> APIRouter:
         user = _require_user(request)
         return {"username": user["username"], "role": user["role"]}
 
+    @router.get("/consents")
+    def get_consents(request: Request):
+        user = _require_user(request)
+        return {"consents": store.get_consents(user["id"])}
+
+    @router.put("/consents")
+    def put_consents(body: dict, request: Request):
+        user = _require_user(request)
+        choices = body.get("consents")
+        if not isinstance(choices, list):
+            raise HTTPException(status_code=422, detail="invalid_body")
+        for c in choices:
+            if (not isinstance(c, dict)
+                    or c.get("key") not in store.ALLOWED_CONSENT_KEYS
+                    or not isinstance(c.get("granted"), bool)
+                    or not isinstance(c.get("version"), str)
+                    or not c["version"]):
+                raise HTTPException(status_code=422, detail="invalid_consent")
+        store.set_consents(user["id"], choices)
+        return {"consents": store.get_consents(user["id"])}
+
     @router.post("/totp")
     def totp(body: dict, request: Request):
         user = _require_user(request)

@@ -6,9 +6,11 @@ types are ever logged — never audio bytes, transcripts or user text.
 from __future__ import annotations
 
 import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, WebSocket
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import Settings
 from app.auth.routes import create_auth_router
@@ -45,6 +47,21 @@ def create_app(override_settings: Settings | None = None,
     if override_settings is not None:
         settings = override_settings
     app = FastAPI(title="Unison Voice Cloud Pipeline", lifespan=lifespan)
+
+    # The web client is served on its own origin (spa_server :8100) and calls
+    # this API with credentials (the __Host- session cookie). Strict allowlist
+    # — never a wildcard with credentials.
+    allowed = os.environ.get(
+        "UNISON_ALLOWED_ORIGINS",
+        "http://localhost:8100,http://127.0.0.1:8100,http://localhost:8000",
+    ).split(",")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[o.strip() for o in allowed if o.strip()],
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=["content-type", "x-client", "x-session-token"],
+    )
 
     if accounts_store is None:
         from pathlib import Path

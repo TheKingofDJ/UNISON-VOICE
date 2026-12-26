@@ -5,6 +5,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 import 'device_identity.dart';
+import 'http_client_io.dart'
+    if (dart.library.js_interop) 'http_client_web.dart';
 
 /// Account session client. The token rides the X-Session-Token header
 /// (mobile: secure storage; web: the browser also holds the HttpOnly cookie).
@@ -13,7 +15,7 @@ import 'device_identity.dart';
 class AuthService {
   AuthService({required this.baseUrl, KeyValueStore? storage, http.Client? httpClient, bool? webCookieSession})
       : _storage = storage ?? SecureKeyValueStore(),
-        _http = httpClient ?? http.Client(),
+        _http = httpClient ?? createHttpSessionClient(),
         webCookieSession = webCookieSession ?? kIsWeb;
 
   final String baseUrl;
@@ -108,6 +110,39 @@ class AuthService {
       return detail.isEmpty ? 'error' : detail;
     } on Exception {
       return 'offline'; // keep everything; the user retries when online
+    }
+  }
+
+  /// Server-side consent choices for the signed-in account.
+  /// Returns null when offline/unauthenticated — a null result must never be
+  /// read as consent (never assume consent).
+  Future<List<Map<String, dynamic>>?> fetchConsents() async {
+    try {
+      final response = await _http.get(
+        Uri.parse('$baseUrl/auth/consents'),
+        headers: await _headers(),
+      ).timeout(const Duration(seconds: 5));
+      if (response.statusCode == 200) {
+        final list = jsonDecode(response.body)['consents'] as List;
+        return list.cast<Map<String, dynamic>>();
+      }
+      return null;
+    } on Exception {
+      return null;
+    }
+  }
+
+  /// Pushes the current choices to the account. False = retry later.
+  Future<bool> saveConsents(List<Map<String, dynamic>> consents) async {
+    try {
+      final response = await _http.put(
+        Uri.parse('$baseUrl/auth/consents'),
+        headers: await _headers(),
+        body: jsonEncode({'consents': consents}),
+      ).timeout(const Duration(seconds: 5));
+      return response.statusCode == 200;
+    } on Exception {
+      return false;
     }
   }
 

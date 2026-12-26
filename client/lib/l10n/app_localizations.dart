@@ -874,6 +874,18 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Forschungsprototyp — keine medizinischen Aussagen.'**
   String get researchNote;
+
+  /// No description provided for @consentReminderTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Cloud-Verarbeitung aus — Einwilligung prüfen'**
+  String get consentReminderTitle;
+
+  /// No description provided for @consentReminderAction.
+  ///
+  /// In de, this message translates to:
+  /// **'Einwilligung prüfen'**
+  String get consentReminderAction;
 }
 
 class _AppLocalizationsDelegate

@@ -13,6 +13,10 @@ class ConsentController {
   bool? _shared;
   final List<void Function()> _listeners = [];
 
+  /// Set by the app shell when a signed-in user changes a switch: pushes the
+  /// new grants to the account (server-side consent persistence).
+  void Function(Map<String, bool> grants)? onPersist;
+
   bool get cloudAllowed => _cloud ?? false;
   bool get storeAllowed => _storeAllowed ?? false;
   bool get recordingsAllowed => _recordings ?? false;
@@ -39,28 +43,49 @@ class ConsentController {
     _notify();
   }
 
+  /// Restores the grants loaded from the account (no local writes — the
+  /// server is the source of truth for signed-in users).
+  void applyServerState(Map<String, bool> grants) {
+    _cloud = grants['consent_cloud'];
+    _storeAllowed = grants['consent_store'];
+    _recordings = grants['consent_recordings'];
+    _shared = grants['consent_shared_model'];
+    _notify();
+  }
+
+  Map<String, bool> _grants() => {
+        'consent_cloud': cloudAllowed,
+        'consent_store': storeAllowed,
+        'consent_recordings': recordingsAllowed,
+        'consent_shared_model': sharedAllowed,
+      };
+
   Future<void> setCloudAllowed(bool allowed) async {
     _cloud = allowed;
     await _store.setSetting('consent_cloud', allowed ? 'true' : 'false');
     _notify();
+    onPersist?.call(_grants());
   }
 
   Future<void> setStoreAllowed(bool allowed) async {
     _storeAllowed = allowed;
     await _store.setSetting('consent_store', allowed ? 'true' : 'false');
     _notify();
+    onPersist?.call(_grants());
   }
 
   Future<void> setRecordingsAllowed(bool allowed) async {
     _recordings = allowed;
     await _store.setSetting('consent_recordings', allowed ? 'true' : 'false');
     _notify();
+    onPersist?.call(_grants());
   }
 
   Future<void> setSharedAllowed(bool allowed) async {
     _shared = allowed;
     await _store.setSetting('consent_shared_model', allowed ? 'true' : 'false');
     _notify();
+    onPersist?.call(_grants());
   }
 
   /// Withdraw all opt-ins (settings screen). Stays a decided state.

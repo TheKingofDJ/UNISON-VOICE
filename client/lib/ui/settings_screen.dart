@@ -14,6 +14,7 @@ import '../legal/legal_texts.dart' as legal;
 import '../theme/app_theme.dart';
 import '../theme/brand.dart';
 import 'brand_app_bar.dart';
+import 'app_scaffold.dart';
 import 'brand_switch.dart';
 
 /// Settings and privacy (approved mockup, 24.12.2026): grouped Eis cards —
@@ -29,6 +30,7 @@ class SettingsScreen extends StatefulWidget {
     required this.authService,
     required this.profileStore,
     required this.pseudonym,
+    this.onAccountChanged,
     super.key,
   });
 
@@ -38,6 +40,9 @@ class SettingsScreen extends StatefulWidget {
   final ConsentController consent;
   final LocaleController locale;
   final AuthService authService;
+
+  /// Called after a login/logout so the shell can re-sync consent state.
+  final VoidCallback? onAccountChanged;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -239,6 +244,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         builder: (_) => LoginScreen(authService: widget.authService),
                       ));
                       if (mounted) setState(() {});
+                      widget.onAccountChanged?.call();
                     },
                   ),
                 ListTile(
@@ -294,7 +300,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Scaffold(
       appBar: BrandAppBar(title: l10n.settingsTitle),
-      body: SafeArea(child: body),
+      body: AppScaffold(child: SafeArea(child: body)),
     );
   }
 

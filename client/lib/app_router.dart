@@ -14,8 +14,12 @@ import 'services/profile_store.dart';
 import 'services/training_store.dart';
 import 'services/training_sample.dart';
 import 'services/auth_service.dart';
+import 'services/api_config.dart' show apiBaseUrl;
 import 'services/session.dart';
 import 'services/wav_player.dart';
+import 'web_flow_history.dart';
+import 'web_flow_history_io.dart'
+    if (dart.library.js_interop) 'web_flow_history_web.dart';
 import 'ui/about_screen.dart';
 import 'ui/glossary_screen.dart';
 import 'ui/login_screen.dart';
@@ -62,6 +66,14 @@ class _AppScopeState extends State<AppScope> {
   bool _webFlowChecked = false;
   String? _webUsername;
 
+  /// Browser Back inside the web flow: each step pushes a history entry,
+  /// a pop returns to the previous step instead of leaving the site.
+  late final WebFlowNav _flowNav = WebFlowNav(WebFlowHistoryApiImpl());
+
+  /// True when a signed-in user's consent choices cannot be loaded from the
+  /// account: cloud processing stays off and the home screen asks for review.
+  bool _consentReminder = false;
+
 
   LocalStore get store => _store ?? (throw StateError('store not ready'));
   ConsentController get consent => _consent ?? (throw StateError('store not ready'));
@@ -73,7 +85,25 @@ class _AppScopeState extends State<AppScope> {
   @override
   void initState() {
     super.initState();
+    _flowNav.attach();
+    _flowNav.onPop = _onFlowPop;
     _initStore();
+  }
+
+  void _onFlowPop(Object? state) {
+    if (state is String && WebFlowStep.values.any((s) => s.name == state)) {
+      setState(() => _webFlowStep = WebFlowStep.values.byName(state));
+    }
+    // null: the browser left the flow's first entry — let it navigate away.
+  }
+
+  void _showFlowStep(WebFlowStep step, {bool advance = false}) {
+    setState(() => _webFlowStep = step);
+    if (advance) {
+      _flowNav.advance(step.name);
+    } else {
+      _flowNav.enter(step.name);
+    }
   }
 
   Future<void> _checkWebFlow() async {
@@ -82,6 +112,49 @@ class _AppScopeState extends State<AppScope> {
     _webUsername = await _authService().me(); // cookie-based on web
     if (!mounted) return;
     setState(() => _webFlowStep = _webUsername == null ? WebFlowStep.login : null);
+    if (_webFlowStep != null) _flowNav.enter(_webFlowStep!.name);
+    if (_webUsername != null) await _syncConsentsFromServer();
+  }
+
+  /// Restores the account's consent choices after login/refresh. Nothing
+  /// loadable (offline, empty, error) leaves cloud processing OFF and shows
+  /// the review banner — consent is never assumed.
+  Future<void> _syncConsentsFromServer() async {
+    final auth = _authService();
+    final signedOut = await auth.me() == null;
+    if (signedOut) {
+      // Logout: drop the live Talk session (releases the microphone).
+      _activeTalk?.cancelListening();
+      _activeTalk?.dispose();
+      _activeTalk = null;
+      return;
+    }
+    final consents = await auth.fetchConsents();
+    if (!mounted) return;
+    if (consents != null && consents.isNotEmpty) {
+      final grants = {
+        for (final c in consents)
+          if (c['key'] is String) c['key'] as String: c['granted'] == true,
+      };
+      consent.applyServerState(grants);
+      setState(() => _consentReminder = false);
+    } else {
+      setState(() => _consentReminder = true);
+    }
+  }
+
+  /// Pushes consent changes to the account (signed-in users only).
+  Future<void> _persistConsents(Map<String, bool> grants) async {
+    if (await _authService().me() == null) return;
+    final auth = _authService();
+    await auth.saveConsents([
+      for (final entry in grants.entries)
+        {
+          'key': entry.key,
+          'granted': entry.value,
+          'version': 'consents_v0.1-draft',
+        },
+    ]);
   }
 
   Future<void> _initStore() async {
@@ -92,13 +165,14 @@ class _AppScopeState extends State<AppScope> {
         _store = opened;
         _consent = widget.consent ?? ConsentController(opened);
         _locale = widget.locale ?? LocaleController(opened);
-        _auth = AuthService(baseUrl: 'http://localhost:8000');
+        _auth = AuthService(baseUrl: apiBaseUrl.toString());
         // Synchronous memory fallback first: no route ever waits on the
         // SQLCipher open. Upgraded below when the encrypted store opens.
         _training = MemoryTrainingStore();
       });
       await _locale!.load();
       await _consent!.load();
+      _consent!.onPersist = _persistConsents;
       // A decision restored from the store skips onboarding (returning user).
       if (_consent!.decided) onboardingDone = true;
       // Training store: separate SQLCipher DB, same key as the profile DB.
@@ -143,6 +217,16 @@ class _AppScopeState extends State<AppScope> {
       initialLocation: '/',
       routes: [
         GoRoute(path: '/', builder: (context, state) => _root()),
+        GoRoute(
+          path: '/consent',
+          builder: (context, state) => OnboardingScreen(
+            controller: consent,
+            onDone: () {
+              onboardingDone = true;
+              router.pop();
+            },
+          ),
+        ),
         GoRoute(path: '/words', builder: (context, state) => GlossaryScreen(store: store)),
         GoRoute(
           path: '/settings',
@@ -152,7 +236,8 @@ class _AppScopeState extends State<AppScope> {
               locale: locale,
               authService: _authService(),
               profileStore: _training!,
-              pseudonym: _pseudonym),
+              pseudonym: _pseudonym,
+              onAccountChanged: _syncConsentsFromServer),
         ),
         GoRoute(path: '/talk', builder: (context, state) => _talk()),
         GoRoute(
@@ -182,7 +267,14 @@ class _AppScopeState extends State<AppScope> {
     );
   }
 
-  Widget _root() => HomeShell(store: store, consent: consent, locale: locale, initialOnboardingDone: onboardingDone);
+  Widget _root() => HomeShell(
+        store: store,
+        consent: consent,
+        locale: locale,
+        initialOnboardingDone: onboardingDone,
+        consentReminder: _consentReminder,
+        onOpenConsent: () => router.push('/consent'),
+      );
 
   MaterialApp _webFlowScaffold() {
     Widget step;
@@ -190,11 +282,15 @@ class _AppScopeState extends State<AppScope> {
       case WebFlowStep.login:
         step = LoginScreen(
           authService: _authService(),
-          onContinueWithoutAccount: () => setState(() => _webFlowStep = WebFlowStep.about),
-          onAccountDone: () => setState(() => _webFlowStep = null),
+          onContinueWithoutAccount: () =>
+              _showFlowStep(WebFlowStep.about, advance: true),
+          onAccountDone: () {
+            setState(() => _webFlowStep = null);
+            _syncConsentsFromServer(); // restore the account's choices
+          },
         );
       case WebFlowStep.about:
-        step = AboutScreen(onNext: () => setState(() => _webFlowStep = WebFlowStep.consent));
+        step = AboutScreen(onNext: () => _showFlowStep(WebFlowStep.consent, advance: true));
       case WebFlowStep.consent:
         step = OnboardingScreen(
           controller: consent,
@@ -218,7 +314,7 @@ class _AppScopeState extends State<AppScope> {
     );
   }
 
-  AuthService _authService() => AuthService(baseUrl: 'http://localhost:8000');
+  AuthService _authService() => AuthService(baseUrl: apiBaseUrl.toString());
 
 
 
