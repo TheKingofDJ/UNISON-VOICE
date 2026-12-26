@@ -13,7 +13,6 @@ class Settings(BaseSettings):
     # Fake behaviour knobs so UI states are testable.
     fake_latency_ms: int = 0
     fake_fail_rate: float = 0.0
-    fake_fail_after_frames: int = 0
 
     # Hard memory/privacy caps (30 s * 16000 Hz * 2 bytes = 960000).
     max_utterance_bytes: int = 960_000

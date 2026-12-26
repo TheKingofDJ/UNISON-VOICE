@@ -162,6 +162,23 @@ class AccountsStore:
         db.commit()
         self.revoke_all_sessions(user_id)
 
+    def list_invitations(self) -> list[dict]:
+        rows = self.connect().execute(
+            "SELECT id, created_at, expires_at, used_by IS NOT NULL AS used FROM invitations"
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def revoke_invitation(self, invitation_id: int) -> None:
+        db = self.connect()
+        db.execute("DELETE FROM invitations WHERE id = ?", (invitation_id,))
+        db.commit()
+
+    def list_users(self) -> list[dict]:
+        rows = self.connect().execute(
+            "SELECT username, role, active, created_at FROM users"
+        ).fetchall()
+        return [dict(r) for r in rows]
+
     def delete_user(self, user_id: int) -> None:
         """GDPR cascade: user row, sessions, reset codes. Content stores are
         separate and keyed by user_id — they are deleted by the same cascade
@@ -263,31 +280,6 @@ class AccountsStore:
         except sqlite3.IntegrityError:
             db.rollback()
             return "username_taken"
-
-    def consume_invitation(self, code: str) -> int | None:
-        """Marks the invitation used and returns the inviting admin's id."""
-        db = self.connect()
-        row = db.execute(
-            "SELECT * FROM invitations WHERE code_hash = ?", (sha256_hex(code),)
-        ).fetchone()
-        if row is None or row["used_by"] is not None:
-            return None
-        if datetime.fromisoformat(row["expires_at"]) < self.clock():
-            return None
-        # used_by is filled by the signup flow with the new user's id.
-        db.commit()
-        return row["created_by"]
-
-    def mark_invitation_reissuable(self, username: str) -> None:
-        """After account deletion the slot can be re-issued."""
-        db = self.connect()
-        db.execute(
-            "UPDATE invitations SET used_by = NULL WHERE used_by = "
-            "(SELECT id FROM users WHERE username = ?)", (username,),
-        )
-        db.commit()
-
-    # -- sessions ---------------------------------------------------------
 
     def create_session(self, user_id: int) -> str:
         token = new_token()

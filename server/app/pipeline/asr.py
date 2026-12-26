@@ -2,11 +2,10 @@
 from __future__ import annotations
 
 import hashlib
-import random
-import time
 from dataclasses import dataclass
 
 from app.config import Settings
+from app.pipeline.fakes import maybe_delay, maybe_fail
 
 
 @dataclass(frozen=True)
@@ -22,10 +21,6 @@ class AsrService:
         raise NotImplementedError
 
 
-class FakeServiceError(RuntimeError):
-    """Raised by fakes when failure injection triggers."""
-
-
 # Deterministic German sample transcripts; selected by input hash.
 _SAMPLES = [
     "ich bin gestern zum arzt gegangen",
@@ -37,16 +32,6 @@ _SAMPLES = [
 ]
 
 
-def _maybe_fail(settings: Settings) -> None:
-    if settings.fake_fail_rate > 0 and random.random() < settings.fake_fail_rate:
-        raise FakeServiceError("fake failure injected by configuration")
-
-
-def _maybe_delay(settings: Settings) -> None:
-    if settings.fake_latency_ms > 0:
-        time.sleep(settings.fake_latency_ms / 1000.0)
-
-
 class FakeAsr(AsrService):
     """Deterministic fake ASR: hash-selected German sample, stable confidence."""
 
@@ -54,8 +39,8 @@ class FakeAsr(AsrService):
         self._settings = settings
 
     def transcribe_pcm16(self, pcm: bytes, language: str, glossary: list[str]) -> AsrResult:
-        _maybe_delay(self._settings)
-        _maybe_fail(self._settings)
+        maybe_delay(self._settings)
+        maybe_fail(self._settings)
         digest = hashlib.sha256(pcm).digest()
         index = digest[0] % len(_SAMPLES)
         confidence = 0.55 + (digest[1] / 255.0) * 0.40  # 0.55..0.95

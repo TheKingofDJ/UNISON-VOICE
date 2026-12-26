@@ -16,7 +16,7 @@ from app.auth.store import AccountsStore  # noqa: E402
 
 
 def main() -> None:
-    db_path = Path("server/data/accounts.db")
+    db_path = Path(__file__).resolve().parent / "data" / "accounts.db"
     db_path.parent.mkdir(parents=True, exist_ok=True)
     store = AccountsStore(str(db_path))
     store.init_schema()

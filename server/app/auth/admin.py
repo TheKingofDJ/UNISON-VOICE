@@ -1,6 +1,7 @@
 """Admin routes: role + TOTP enforced server-side. No endpoint can read or
 list audio, transcripts, glossaries or correction pairs — those live in
 per-user stores these handlers never touch. No impersonation exists."""
+from app.auth import session as session_auth
 import pyotp
 from fastapi import APIRouter, HTTPException, Request, Response
 
@@ -8,7 +9,6 @@ from app.auth.rate_limit import RateLimiter
 
 from app.auth.passwords import new_token, sha256_hex
 
-INVITE_LIMIT = 20  # per day per admin (checked via audit entries)
 
 
 def create_admin_router(store) -> APIRouter:
@@ -16,7 +16,7 @@ def create_admin_router(store) -> APIRouter:
     enroll_limit = RateLimiter(limit=5, window_s=15 * 60)
 
     def _require_admin(request: Request) -> dict:
-        token = request.cookies.get("__Host-session_token") or request.headers.get("x-session-token")
+        token = session_auth.session_token(request)
         user = store.resolve_session(token) if token else None
         if user is None:
             raise HTTPException(status_code=401, detail="unauthorized")
@@ -32,7 +32,7 @@ def create_admin_router(store) -> APIRouter:
         """Enrollment needs the admin role but NOT a verified TOTP — it is the
         step that establishes the second factor. Re-enrollment NEVER returns
         the existing secret: it requires the current TOTP code and rotates."""
-        token = request.cookies.get("__Host-session_token") or request.headers.get("x-session-token")
+        token = session_auth.session_token(request)
         user = store.resolve_session(token) if token else None
         if user is None or user["role"] != "admin":
             raise HTTPException(status_code=403, detail="forbidden")
@@ -60,27 +60,19 @@ def create_admin_router(store) -> APIRouter:
     @router.get("/invitations")
     def list_invitations(request: Request):
         admin = _require_admin(request)
-        rows = store.connect().execute(
-            "SELECT id, created_at, expires_at, used_by IS NOT NULL AS used FROM invitations"
-        ).fetchall()
-        return {"invitations": [dict(r) for r in rows]}
+        return {"invitations": store.list_invitations()}
 
     @router.delete("/invitations/{invitation_id}", status_code=204)
     def revoke_invitation(invitation_id: int, request: Request):
         admin = _require_admin(request)
-        db = store.connect()
-        db.execute("DELETE FROM invitations WHERE id = ?", (invitation_id,))
-        db.commit()
+        store.revoke_invitation(invitation_id)
         store.audit("invite_revoked", admin["username"], f"invitation {invitation_id}")
         return Response(status_code=204)
 
     @router.get("/users")
     def list_users(request: Request):
         admin = _require_admin(request)
-        rows = store.connect().execute(
-            "SELECT username, role, active, created_at FROM users"
-        ).fetchall()
-        return {"users": [dict(r) for r in rows]}
+        return {"users": store.list_users()}
 
     @router.post("/users/{user_id}/deactivate", status_code=204)
     def deactivate(user_id: int, request: Request):

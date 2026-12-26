@@ -9,7 +9,7 @@ import hashlib
 from dataclasses import dataclass, field
 
 from app.config import Settings
-from app.pipeline.asr import FakeServiceError, _maybe_delay, _maybe_fail
+from app.pipeline.fakes import FakeServiceError, maybe_delay, maybe_fail
 
 MAX_CANDIDATES = 3
 MAX_NORMALIZED_LEN = 500  # output stays bounded even for hostile input
@@ -39,8 +39,8 @@ class FakeNormalizer(NormalizerService):
     async def normalize(
         self, raw: str, glossary: list[str], correction_pairs: list[dict[str, str]]
     ) -> NormalizationResult:
-        _maybe_delay(self._settings)
-        _maybe_fail(self._settings)
+        maybe_delay(self._settings)
+        maybe_fail(self._settings)
         base = (raw.strip() or "hallo")[:MAX_NORMALIZED_LEN]
         normalized = base[0].upper() + base[1:] + ("." if not base.endswith((".", "!", "?")) else "")
         digest = hashlib.sha256(base.encode("utf-8")).digest()

@@ -16,12 +16,12 @@ import json
 import logging
 import re
 import time
-from collections import defaultdict, deque
 
 from fastapi import WebSocket, WebSocketDisconnect
 
+from app.auth.rate_limit import RateLimiter
 from app.config import Settings
-from app.pipeline.asr import FakeServiceError
+from app.pipeline.fakes import FakeServiceError
 from app.services import Services
 
 logger = logging.getLogger("unison.ws")
@@ -52,25 +52,6 @@ class SessionClose(Exception):
 
     def __init__(self, code: int) -> None:
         self.code = code
-
-
-class _RateLimiter:
-    """Token bucket per device token; thread of one event loop, no locks needed."""
-
-    def __init__(self, limit: int, window_s: float) -> None:
-        self._limit = limit
-        self._window = window_s
-        self._hits: dict[str, deque[float]] = defaultdict(deque)
-
-    def allow(self, key: str) -> bool:
-        now = time.monotonic()
-        hits = self._hits[key]
-        while hits and now - hits[0] > self._window:
-            hits.popleft()
-        if len(hits) >= self._limit:
-            return False
-        hits.append(now)
-        return True
 
 
 def _validate_session(payload: dict, settings: Settings | None = None) -> tuple[str, list[str], list[dict[str, str]]]:
@@ -107,7 +88,7 @@ async def translate_ws(ws: WebSocket, settings: Settings, services: Services) ->
     glossary: list[str] = []
     correction_pairs: list[dict[str, str]] = []
     pcm_buffer = bytearray()
-    limiter = _RateLimiter(RATE_LIMIT_MESSAGES, RATE_LIMIT_WINDOW_S)
+    limiter = RateLimiter(RATE_LIMIT_MESSAGES, RATE_LIMIT_WINDOW_S)
 
     try:
         while True:

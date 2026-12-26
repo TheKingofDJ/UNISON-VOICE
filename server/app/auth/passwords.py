@@ -1,4 +1,5 @@
 """Argon2id password hashing (OWASP 2024 interactive guidance: m=64 MiB, t=3, p=4)."""
+import hashlib
 import secrets
 
 from argon2 import PasswordHasher
@@ -26,5 +27,4 @@ def new_token() -> str:
 
 
 def sha256_hex(value: str) -> str:
-    import hashlib
     return hashlib.sha256(value.encode("utf-8")).hexdigest()

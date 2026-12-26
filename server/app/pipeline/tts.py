@@ -8,7 +8,7 @@ from __future__ import annotations
 import struct
 
 from app.config import Settings
-from app.pipeline.asr import FakeServiceError, _maybe_delay, _maybe_fail
+from app.pipeline.fakes import FakeServiceError, maybe_delay, maybe_fail
 
 SAMPLE_RATE = 22_050
 # Rough speech pace used by the fake: ~14 characters per second of audio.
@@ -55,8 +55,8 @@ class FakeTts(TtsService):
         self.ready = True
 
     def synthesize_wav(self, text: str) -> bytes:
-        _maybe_delay(self._settings)
-        _maybe_fail(self._settings)
+        maybe_delay(self._settings)
+        maybe_fail(self._settings)
         duration_s = max(0.4, min(8.0, len(text) / _CHARS_PER_SECOND))
         n_samples = int(SAMPLE_RATE * duration_s)
         pcm = bytearray()

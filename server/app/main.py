@@ -22,10 +22,6 @@ settings = Settings()
 services: Services | None = None
 
 
-def get_settings() -> Settings:
-    return settings
-
-
 def get_services() -> Services:
     assert services is not None, "services not initialised"
     return services
@@ -65,8 +61,11 @@ def create_app(override_settings: Settings | None = None,
 
     if accounts_store is None:
         from pathlib import Path
-        Path("server/data").mkdir(parents=True, exist_ok=True)
-        accounts_store = AccountsStore("server/data/accounts.db")
+        # Anchored to the package so the DB location does not depend on the
+        # working directory uvicorn was started from.
+        data_dir = Path(__file__).resolve().parents[1] / "data"
+        data_dir.mkdir(parents=True, exist_ok=True)
+        accounts_store = AccountsStore(str(data_dir / "accounts.db"))
     accounts = accounts_store
     accounts.init_schema()
     app.include_router(create_auth_router(accounts))

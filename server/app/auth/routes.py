@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 
 from app.auth.passwords import new_token, sha256_hex, verify_password
 from app.auth.rate_limit import RateLimiter
+from app.auth import session as session_auth
 
 # Constant-time dummy hash for unknown usernames (same Argon2 cost either way).
 _DUMMY_HASH = None
@@ -27,30 +28,13 @@ def create_auth_router(store) -> APIRouter:
     signup_limit = RateLimiter(limit=20, window_s=60 * 60)
     reset_limit = RateLimiter(limit=5, window_s=60 * 60)
     totp_limit = RateLimiter(limit=5, window_s=60 * 15)
-    enroll_limit = RateLimiter(limit=5, window_s=60 * 15)
     delete_limit = RateLimiter(limit=5, window_s=60 * 15)
 
-    def _session_token(request: Request) -> str | None:
-        header = request.headers.get("x-session-token")
-        if header:
-            return header
-        return request.cookies.get("__Host-session_token")
-
     def _require_user(request: Request) -> dict:
-        token = _session_token(request)
-        user = store.resolve_session(token) if token else None
+        user = session_auth.resolve_user(store, request)
         if user is None:
             raise HTTPException(status_code=401, detail="unauthorized")
-        request.state.session_token = token
         return user
-
-    def _set_session_cookie(response: Response, token: str) -> None:
-        # __Host- prefix: Secure + Path=/ + no Domain enforced by browsers.
-        response.set_cookie(
-            "__Host-session_token", token,
-            httponly=True, secure=True, samesite="strict",
-            path="/", max_age=12 * 3600,
-        )
 
     @router.post("/signup", status_code=201)
     def signup(body: dict, request: Request, response: Response):
@@ -77,7 +61,7 @@ def create_auth_router(store) -> APIRouter:
         user_id = created
         token = store.create_session(user_id)
         store.audit("signup", "invitee", "account created via invitation")
-        _set_session_cookie(response, token)
+        session_auth.set_session_cookie(response, token)
         body_out = {"username": username, "role": "user"}
         if request.headers.get("x-client") == "mobile":
             body_out["session_token"] = token  # mobile secure storage only
@@ -100,7 +84,7 @@ def create_auth_router(store) -> APIRouter:
             raise HTTPException(status_code=401, detail="invalid_credentials")
         token = store.create_session(user["id"])
         store.audit("login", "user", "session created")
-        _set_session_cookie(response, token)
+        session_auth.set_session_cookie(response, token)
         body_out = {"username": username, "role": user["role"]}
         if request.headers.get("x-client") == "mobile":
             body_out["session_token"] = token  # mobile secure storage only
@@ -108,11 +92,10 @@ def create_auth_router(store) -> APIRouter:
 
     @router.post("/logout", status_code=204)
     def logout(request: Request, response: Response):
-        token = _session_token(request)
+        token = session_auth.session_token(request)
         if token:
             store.revoke_session(token)
-        response.delete_cookie("__Host-session_token", path="/", secure=True,
-                               httponly=True, samesite="strict")
+        session_auth.clear_session_cookie(response)
         return Response(status_code=204)
 
     @router.get("/me")
@@ -172,8 +155,7 @@ def create_auth_router(store) -> APIRouter:
         store.revoke_all_sessions(user["id"])
         # Pseudonymous tombstone: no username in the audit trail.
         store.audit("account_deleted", "user", "self-service deletion confirmed by password")
-        response.delete_cookie("__Host-session_token", path="/", secure=True,
-                               httponly=True, samesite="strict")
+        session_auth.clear_session_cookie(response)
         return {"deleted": True}
 
     @router.post("/reset")
