@@ -47,6 +47,7 @@ class _AppScopeState extends State<AppScope> {
   AuthService? _auth;
   PersonalProfileStore? _training;
   String _pseudonym = 'unknown';
+  bool onboardingDone = false;
 
 
   LocalStore get store => _store ?? (throw StateError('store not ready'));
@@ -76,7 +77,9 @@ class _AppScopeState extends State<AppScope> {
         _training = MemoryTrainingStore();
       });
       await _locale!.load();
-      _locale!.addListener(_onLocaleChanged);
+      await _consent!.load();
+      // A decision restored from the store skips onboarding (returning user).
+      if (_consent!.decided) onboardingDone = true;
       // Training store: separate SQLCipher DB, same key as the profile DB.
       // Falls back to the in-memory store when SQLCipher cannot open
       // (tests, web, missing native libs) — nothing persists then.
@@ -158,7 +161,7 @@ class _AppScopeState extends State<AppScope> {
     );
   }
 
-  Widget _root() => HomeShell(store: store, consent: consent, locale: locale);
+  Widget _root() => HomeShell(store: store, consent: consent, locale: locale, initialOnboardingDone: onboardingDone);
 
   AuthService _authService() => AuthService(baseUrl: 'http://localhost:8000');
 

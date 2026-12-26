@@ -18,6 +18,7 @@ class HomeShell extends StatefulWidget {
     required this.store,
     required this.consent,
     required this.locale,
+    this.initialOnboardingDone = false,
     this.buildController,
     super.key,
   });
@@ -25,6 +26,7 @@ class HomeShell extends StatefulWidget {
   final LocalStore store;
   final ConsentController consent;
   final LocaleController locale;
+  final bool initialOnboardingDone;
 
   /// Injectable for tests; production builds wire the real router.
   final TalkController Function()? buildController;
@@ -37,6 +39,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    _onboardingDone = widget.initialOnboardingDone;
     widget.consent.addListener(_onConsentChanged);
     widget.consent.load();
   }
@@ -59,7 +62,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    if (!_onboardingDone && !widget.consent.decided) {
+    if (!_onboardingDone) {
       return OnboardingScreen(
         controller: widget.consent,
         onDone: () => setState(() => _onboardingDone = true),

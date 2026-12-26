@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
@@ -42,6 +43,13 @@ class _IntroSplashState extends State<IntroSplash> {
     // Reduce-motion: skip the video, show the static logo briefly.
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
       _finishAfter(const Duration(milliseconds: 800));
+      return;
+    }
+    // Web: video_player's web path does not initialise in Flutter 3.50
+    // (demo finding, silent static-logo fallback). The web shell plays the
+    // intro video instead; the app shows the static logo briefly.
+    if (kIsWeb) {
+      _finishAfter(const Duration(milliseconds: 1200));
       return;
     }
     try {

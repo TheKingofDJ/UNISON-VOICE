@@ -26,6 +26,21 @@ void _tallViewport(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('toggling a switch does NOT navigate (demo handoff fix)', (tester) async {
+    _tallViewport(tester);
+    final controller = ConsentController(InMemoryLocalStore());
+    await controller.load();
+    await tester.pumpWidget(_wrap(OnboardingScreen(controller: controller, onDone: () {})));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(Switch).first);
+    await tester.pumpAndSettle();
+
+    // Still on onboarding: the Welcome header is present.
+    expect(find.text('Willkommen bei Unison Voice'), findsWidgets);
+    expect(controller.cloudAllowed, isTrue, reason: 'stored value matches display');
+  });
+
   testWidgets('both switches start off and show "Nicht erlaubt"', (tester) async {
     _tallViewport(tester);
     final controller = ConsentController(InMemoryLocalStore());
@@ -97,3 +112,7 @@ void main() {
     expect(controller.cloudAllowed, isFalse, reason: 'the two opt-ins are unbundled');
   });
 }
+
+void _main2() {}
+
+void _unused2() {}

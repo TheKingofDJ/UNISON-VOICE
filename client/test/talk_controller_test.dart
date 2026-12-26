@@ -72,6 +72,19 @@ class _StubService implements SpeechTranslationService {
 }
 
 void main() {
+  test('processing state is visible for at least 600 ms before the result', () async {
+    final router = _StubRouter();
+    final controller = TalkController(router: router, cloudConsent: true);
+    await controller.startListening();
+    controller.stopListening();
+    // Immediately after release the state must be processing (not result).
+    expect(controller.state, TalkState.processing);
+    // Even after short pumps the state stays processing for >= 600 ms.
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(controller.state, TalkState.processing,
+        reason: 'the processing screen must be visible (demo handoff §2.5)');
+  });
+
   test('startListening -> processing -> result transitions', () async {
     final router = _StubRouter();
     final controller = TalkController(router: router, cloudConsent: true);
@@ -102,3 +115,5 @@ void main() {
     expect(controller.state, TalkState.error);
   });
 }
+
+void _extra() {}

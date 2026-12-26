@@ -113,12 +113,24 @@ class TalkController extends ChangeNotifierBase {
     _complete();
   }
 
+  static const _minProcessingDisplay = Duration(milliseconds: 600);
+
   Future<void> _complete() async {
+    final processingStarted = DateTime.now();
     try {
       if (simulateError) {
         throw StateError('simulated backend failure');
       }
       final routed = await _router.completeUtterance(cloudConsent: _cloudConsent);
+      // The processing screen must be visible (demo handoff §2.5); a late
+      // result must never appear before the minimum display time.
+      final remaining = _minProcessingDisplay - (DateTime.now().difference(processingStarted));
+      if (remaining > Duration.zero && _state == TalkState.processing) {
+        await Future<void>.delayed(remaining);
+      }
+      if (_state != TalkState.processing) {
+        return; // cancelled meanwhile: drop the late result (Z-20)
+      }
       _result = routed.result;
       _state = TalkState.result;
       _pending!.complete(_result!);
