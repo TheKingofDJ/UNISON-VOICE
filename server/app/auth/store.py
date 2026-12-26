@@ -183,7 +183,7 @@ class AccountsStore:
     # -- consent choices ---------------------------------------------------
 
     ALLOWED_CONSENT_KEYS = (
-        "consent_cloud", "consent_store", "consent_recordings", "consent_shared",
+        "consent_cloud", "consent_store", "consent_recordings", "consent_shared_model",
     )
 
     def set_consents(self, user_id: int, choices: list[dict]) -> None:
