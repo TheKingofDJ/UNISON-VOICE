@@ -8,6 +8,7 @@ import '../theme/app_theme.dart';
 import '../theme/brand.dart';
 import '../theme/motion.dart';
 import 'brand_app_bar.dart';
+import 'app_scaffold.dart';
 
 /// Result screen (approved mockup, 24.12.2026): raw transcript small, the
 /// normalized suggestion as hero, a confidence bar, up to three alternative
@@ -150,13 +151,15 @@ class _ResultScreenState extends State<ResultScreen> {
 
     return Scaffold(
       appBar: BrandAppBar(title: l10n.resultTitle),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: content,
+      body: AppScaffold(
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: content,
+              ),
             ),
           ),
         ),

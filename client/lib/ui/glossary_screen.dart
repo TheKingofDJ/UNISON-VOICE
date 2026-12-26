@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/local_store.dart';
 import 'brand_app_bar.dart';
+import 'app_scaffold.dart';
 
 /// Personal glossary and correction pairs (Z-02, Z-14): add, edit, delete.
 /// Correction pairs carry a released flag — the app learns only from
@@ -60,13 +61,15 @@ class _GlossaryScreenState extends State<GlossaryScreen> with SingleTickerProvid
         onPressed: () => _addEntry(context),
         child: const Icon(Icons.add),
       ),
-      body: TabBarView(
-        controller: _tabs,
-        children: [
-          _buildTerms(context),
-          _buildPhrases(context),
-          _buildCorrections(context),
-        ],
+      body: AppScaffold(
+        child: TabBarView(
+          controller: _tabs,
+          children: [
+            _buildTerms(context),
+            _buildPhrases(context),
+            _buildCorrections(context),
+          ],
+        ),
       ),
     );
   }

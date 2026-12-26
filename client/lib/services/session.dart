@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../controller/talk_controller.dart';
+import 'api_config.dart';
 import 'cloud_service.dart';
 import 'connectivity.dart';
 import 'offline_service.dart';
@@ -13,12 +14,10 @@ import 'system_voice_tts.dart';
 /// Production wiring: the real router over the cloud protocol and the
 /// offline engine. Fake backends on both sides until the real models are
 /// plugged in (ASR_BACKEND=fake etc., see docs/plugging-in-models.md).
-const _serverHost = 'localhost:8000';
-
 TalkController defaultTalkController({bool cloudConsent = true}) {
   final cloud = CloudSpeechTranslationService(
     socket: WebSocketConnection(),
-    serverUri: () => Uri.parse('ws://$_serverHost/ws/translate'),
+    serverUri: () => wsTranslateUrl,
   );
   final offline = OfflineSpeechTranslationService(
     matcher: PhraseMatcher(
@@ -34,7 +33,7 @@ TalkController defaultTalkController({bool cloudConsent = true}) {
   final router = ServiceRouter(
     cloud: cloud,
     offline: offline,
-    connectivity: buildProbe(Uri.parse('http://$_serverHost/health')),
+    connectivity: buildProbe(healthUrl),
     ackTimeout: const Duration(milliseconds: 1200), // v3 ACK guard (configurable)
   );
   // Mic capture per platform: the record package has no web implementation,
