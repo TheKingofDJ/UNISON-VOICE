@@ -45,7 +45,7 @@ docker compose --profile cpu ps
 curl.exe http://localhost:8000/health
 ```
 
-**Expected:** `{"status":"ok","asr":"fake","normalizer":"fake","tts":"fake","tts_ready":true}`
+**Expected:** `{"status":"ok","asr":"fake","normalizer":"fake","tts":"fake","tts_ready":true,"auth":true}`
 
 ## 4. Run the server tests inside the container
 
@@ -59,11 +59,29 @@ same code):
 ```powershell
 cd server
 python -m venv .venv
-.venv\Scripts\pip install -q -r requirements.txt
+.venv\Scripts\pip install -q -r requirements.lock.txt
 .venv\Scripts\python -m pytest tests -q
 ```
 
-**Expected:** `36 passed` (or more). Paste the last line.
+**Expected:** `81 passed` (or more). Paste the last line.
+
+### 4b. Accounts smoke (optional)
+
+The API now has accounts (invite-only signup, login, admin). Bootstrap locally:
+
+```powershell
+.venv\Scripts\python create_local_admin.py
+```
+
+**Expected:** it prints an admin username/password, a pilot username/password and a
+TOTP secret once. Then:
+
+```powershell
+curl.exe http://localhost:8000/health
+```
+
+The accounts DB is created automatically at `server/data/accounts.db` (gitignored —
+never commit it).
 
 ## 5. Verify the hardening properties
 
@@ -116,19 +134,23 @@ Simpler scripted smoke test (save as `smoke.py` in the repo root, run with the v
 import asyncio, json, websockets, sys
 
 async def main():
-    token = [l.split("=",1)[1].strip() for l in open("server/.env") if l.startswith("DEVICE_TOKEN=")][0]
+    # v2.1 flow: result only after utterance_end; audio only via synthesize
+    # AFTER the user confirms (no pre-fetched WAV).
     async with websockets.connect("ws://localhost:8000/ws/translate") as ws:
-        await ws.send(json.dumps({"type":"session_start","device_token":token,"cloud_consent":True}))
+        await ws.send(json.dumps({
+            "type": "session_start",
+            "device_token": "a" * 64,       # any well-formed token unless DEVICE_TOKEN is set
+            "cloud_consent": True,
+            "language": "de",
+        }))
         print("ready:", json.loads(await ws.recv())["type"])
         await ws.send(b"\x00\x01" * 8000)          # 100 ms PCM frame
-        await ws.send(json.dumps({"type":"utterance_end"}))
+        await ws.send(json.dumps({"type": "utterance_end"}))
         result = json.loads(await ws.recv())
         print("result:", result["type"], "| candidates:", len(result["candidates"]))
+        await ws.send(json.dumps({"type": "synthesize", "text": "Hallo"}))
         wav = await ws.recv()
-        print("wav bytes:", len(wav) > 0)
-        await ws.send(json.dumps({"type":"synthesize","text":"Hallo"}))
-        wav2 = await ws.recv()
-        print("tts wav:", wav2[:4] == b"RIFF")
+        print("tts wav:", wav[:4] == b"RIFF")
         print("end:", (await ws.recv())["type"])
 
 asyncio.run(main())
@@ -138,10 +160,12 @@ asyncio.run(main())
 ```
 ready: session_ready
 result: transcript_result | candidates: 3
-wav bytes: True
 tts wav: True
 end: tts_end
 ```
+
+Consent is enforced: `cloud_consent: false` (or missing) closes the socket with
+code 4003. Rate flooding closes with 4008; a bad token with 4001.
 
 ## 7. Shut everything down
 
