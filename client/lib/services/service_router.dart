@@ -24,6 +24,9 @@ class ServiceRouter implements ServiceRouterProtocol {
     required ConnectivityProbe connectivity,
     required Duration ackTimeout,
     this.deviceToken = '',
+    this.glossary = const [],
+    this.correctionPairs = const [],
+    this.endpointerPauseMs = 1200,
   })  : _cloud = cloud,
         _offline = offline,
         _connectivity = connectivity,
@@ -33,6 +36,16 @@ class ServiceRouter implements ServiceRouterProtocol {
   final SpeechTranslationService _offline;
   final ConnectivityProbe _connectivity;
   final Duration _ackTimeout;
+
+  /// Glossary terms and released correction pairs for the session
+  /// (Z-14/Z-15): the cloud pipeline biases recognition and normalization.
+  final List<String> glossary;
+  final List<Map<String, String>> correctionPairs;
+
+  /// End-of-speech pause from the settings screen (Z-27, 0.8–2.0 s). The VAD
+  /// endpointer consumes it once automatic endpointing lands (hold-to-talk
+  /// decides the utterance end until then).
+  final int endpointerPauseMs;
 
   /// Device token for session_start; injected once onboarding exists.
   final String deviceToken;
@@ -82,6 +95,8 @@ class ServiceRouter implements ServiceRouterProtocol {
   SessionConfig _configFor(SpeechTranslationService service) => SessionConfig(
         deviceToken: _deviceToken,
         cloudConsent: identical(service, _cloud),
+        glossary: glossary,
+        correctionPairs: correctionPairs,
       );
 
   /// Completes the current utterance: cloud with ACK guard, offline fallback.

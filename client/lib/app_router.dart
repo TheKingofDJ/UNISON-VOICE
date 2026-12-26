@@ -54,6 +54,8 @@ class _AppScopeState extends State<AppScope> {
   PersonalProfileStore? _training;
   String _pseudonym = 'unknown';
   bool onboardingDone = false;
+  double _textScale = 1.0;
+  bool _reduceMotion = false;
 
   /// Web-only first-visit flow: video (shell) → /login → /about → /consent
   /// → App — REAL routes, so the browser Back button works natively and the
@@ -154,6 +156,14 @@ class _AppScopeState extends State<AppScope> {
       _consent!.onPersist = _persistConsents;
       // A decision restored from the store skips onboarding (returning user).
       if (_consent!.decided) onboardingDone = true;
+      // Accessibility/comfort settings consumed at the app shell — load
+      // BEFORE the optional training store (its failure must not hide them).
+      _textScale =
+          double.tryParse(await opened.setting('text_scale') ?? '') ?? 1.0;
+      _reduceMotion = (await opened.setting('reduce_motion')) == 'true';
+      final deviceToken = await opened.setting('device_token');
+      _pseudonym = deviceToken == null ? 'unknown' : deviceToken.substring(0, 16);
+      if (mounted) setState(() {});
       // Training store: separate SQLCipher DB, same key as the profile DB.
       // Falls back to the in-memory store when SQLCipher cannot open
       // (tests, web, missing native libs) — nothing persists then.
@@ -168,8 +178,6 @@ class _AppScopeState extends State<AppScope> {
       } on Exception {
         _training = MemoryTrainingStore();
       }
-      final deviceToken = await opened.setting('device_token');
-      _pseudonym = deviceToken == null ? 'unknown' : deviceToken.substring(0, 16);
     } catch (e) {
       if (mounted) setState(() => _storeError = e);
     }
@@ -308,7 +316,18 @@ class _AppScopeState extends State<AppScope> {
   /// Reads the stored output mode into the controller before the Talk screen
   /// mounts (Z-06); review is the default when nothing is stored.
   Future<TalkController> _makeTalkController() async {
-    final controller = defaultTalkController(cloudConsent: consent.cloudAllowed);
+    final terms = (await store.glossary()).map((e) => e.term).toList();
+    final pairs = (await store.correctionPairs())
+        .where((p) => p.released) // only released pairs leave the device
+        .map((p) => {'raw': p.raw, 'intended': p.intended})
+        .toList();
+    final pauseMs = (double.tryParse(await store.setting('pause_seconds') ?? '') ?? 1.2) * 1000;
+    final controller = defaultTalkController(
+      cloudConsent: consent.cloudAllowed,
+      glossary: terms,
+      correctionPairs: pairs,
+      pauseMs: pauseMs.round(),
+    );
     controller.outputMode = await store.setting('output_mode') ?? 'review';
     _activeTalk = controller;
     return controller;
@@ -348,8 +367,15 @@ class _AppScopeState extends State<AppScope> {
       theme: AppTheme.light(),
       locale: _localeOrNull,
       routerConfig: router,
-      builder: (context, child) =>
-          IntroSplash(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => IntroSplash(
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(_textScale),
+            disableAnimations: _reduceMotion,
+          ),
+          child: child ?? const SizedBox.shrink(),
+        ),
+      ),
       localizationsDelegates: const [
         AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,

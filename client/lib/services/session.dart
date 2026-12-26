@@ -14,7 +14,12 @@ import 'system_voice_tts.dart';
 /// Production wiring: the real router over the cloud protocol and the
 /// offline engine. Fake backends on both sides until the real models are
 /// plugged in (ASR_BACKEND=fake etc., see docs/plugging-in-models.md).
-TalkController defaultTalkController({bool cloudConsent = true}) {
+TalkController defaultTalkController({
+  bool cloudConsent = true,
+  List<String> glossary = const [],
+  List<Map<String, String>> correctionPairs = const [],
+  int pauseMs = 1200,
+}) {
   final cloud = CloudSpeechTranslationService(
     socket: WebSocketConnection(),
     serverUri: () => wsTranslateUrl,
@@ -35,6 +40,9 @@ TalkController defaultTalkController({bool cloudConsent = true}) {
     offline: offline,
     connectivity: buildProbe(healthUrl),
     ackTimeout: const Duration(milliseconds: 1200), // v3 ACK guard (configurable)
+    glossary: glossary,
+    correctionPairs: correctionPairs,
+    endpointerPauseMs: pauseMs,
   );
   // Mic capture per platform: the record package has no web implementation,
   // so the browser keeps the synthetic source until the getUserMedia capture
