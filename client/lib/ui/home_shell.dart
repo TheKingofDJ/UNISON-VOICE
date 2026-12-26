@@ -59,6 +59,16 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   @override
+  void didUpdateWidget(covariant HomeShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The consent restore lands after the first build (server round trip):
+    // a later done-flag must still dismiss the gate.
+    if (!oldWidget.initialOnboardingDone && widget.initialOnboardingDone) {
+      _onboardingDone = true;
+    }
+  }
+
+  @override
   void dispose() {
     widget.consent.removeListener(_onConsentChanged);
     super.dispose();
@@ -79,7 +89,12 @@ class _HomeShellState extends State<HomeShell> {
     if (!_onboardingDone) {
       return OnboardingScreen(
         controller: widget.consent,
-        onDone: () => setState(() => _onboardingDone = true),
+        onDone: () {
+          // Persist even an untouched all-off decision — otherwise a signed-in
+          // refresh finds nothing on the server and re-gates the user.
+          widget.consent.forcePersist();
+          setState(() => _onboardingDone = true);
+        },
       );
     }
 

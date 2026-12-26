@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -17,9 +18,6 @@ import 'services/auth_service.dart';
 import 'services/api_config.dart' show apiBaseUrl;
 import 'services/session.dart';
 import 'services/wav_player.dart';
-import 'web_flow_history.dart';
-import 'web_flow_history_io.dart'
-    if (dart.library.js_interop) 'web_flow_history_web.dart';
 import 'ui/about_screen.dart';
 import 'ui/glossary_screen.dart';
 import 'ui/login_screen.dart';
@@ -29,8 +27,6 @@ import 'ui/result_screen.dart';
 import 'ui/onboarding_screen.dart';
 import 'ui/settings_screen.dart';
 import 'ui/talk_screen.dart';
-
-enum WebFlowStep { login, about, consent }
 
 /// App navigation. Real URL routes so the browser Back button pops within
 /// Flutter (no reload, no state loss) and every non-Talk screen has a
@@ -59,16 +55,14 @@ class _AppScopeState extends State<AppScope> {
   String _pseudonym = 'unknown';
   bool onboardingDone = false;
 
-  /// Web-only first-visit flow: video (shell) → Login → About → Consent →
-  /// App. Signed-in returning users (cookie survives refresh) skip straight
-  /// to the app. Mobile keeps the onboarding gate.
-  WebFlowStep? _webFlowStep;
+  /// Web-only first-visit flow: video (shell) → /login → /about → /consent
+  /// → App — REAL routes, so the browser Back button works natively and the
+  /// Flutter web engine owns the history (custom pushState entries made the
+  /// engine call back() when the router mounted, a phantom step-back).
+  /// Signed-in returning users (cookie survives refresh) skip straight to
+  /// the app. Mobile keeps the onboarding gate.
   bool _webFlowChecked = false;
   String? _webUsername;
-
-  /// Browser Back inside the web flow: each step pushes a history entry,
-  /// a pop returns to the previous step instead of leaving the site.
-  late final WebFlowNav _flowNav = WebFlowNav(WebFlowHistoryApiImpl());
 
   /// True when a signed-in user's consent choices cannot be loaded from the
   /// account: cloud processing stays off and the home screen asks for review.
@@ -85,25 +79,7 @@ class _AppScopeState extends State<AppScope> {
   @override
   void initState() {
     super.initState();
-    _flowNav.attach();
-    _flowNav.onPop = _onFlowPop;
     _initStore();
-  }
-
-  void _onFlowPop(Object? state) {
-    if (state is String && WebFlowStep.values.any((s) => s.name == state)) {
-      setState(() => _webFlowStep = WebFlowStep.values.byName(state));
-    }
-    // null: the browser left the flow's first entry — let it navigate away.
-  }
-
-  void _showFlowStep(WebFlowStep step, {bool advance = false}) {
-    setState(() => _webFlowStep = step);
-    if (advance) {
-      _flowNav.advance(step.name);
-    } else {
-      _flowNav.enter(step.name);
-    }
   }
 
   Future<void> _checkWebFlow() async {
@@ -111,8 +87,8 @@ class _AppScopeState extends State<AppScope> {
     _webFlowChecked = true;
     _webUsername = await _authService().me(); // cookie-based on web
     if (!mounted) return;
-    setState(() => _webFlowStep = _webUsername == null ? WebFlowStep.login : null);
-    if (_webFlowStep != null) _flowNav.enter(_webFlowStep!.name);
+    setState(() {});
+    router.refresh(); // re-run the redirect with the session known
     if (_webUsername != null) await _syncConsentsFromServer();
   }
 
@@ -137,6 +113,9 @@ class _AppScopeState extends State<AppScope> {
           if (c['key'] is String) c['key'] as String: c['granted'] == true,
       };
       consent.applyServerState(grants);
+      // The restored decision counts as decided: a signed-in returning user
+      // must not see the consent gate again after a refresh.
+      onboardingDone = true;
       setState(() => _consentReminder = false);
     } else {
       setState(() => _consentReminder = true);
@@ -215,15 +194,61 @@ class _AppScopeState extends State<AppScope> {
   GoRouter _buildRouter() {
     return GoRouter(
       initialLocation: '/',
+      redirect: (context, state) {
+        if (!kIsWeb || !_webFlowChecked) return null;
+        final loc = state.matchedLocation;
+        // Signed-in users never see the login/about steps.
+        if (_webUsername != null && (loc == '/login' || loc == '/about')) {
+          return '/';
+        }
+        // First-visit guests land on the login step, not the bare gate.
+        // A guest who just completed the flow (all switches off, never
+        // toggled) counts as decided via onboardingDone.
+        if (_webUsername == null &&
+            loc == '/' &&
+            !consent.decided &&
+            !onboardingDone) {
+          return '/login';
+        }
+        return null;
+      },
       routes: [
         GoRoute(path: '/', builder: (context, state) => _root()),
+        GoRoute(
+          path: '/login',
+          builder: (context, state) => LoginScreen(
+            authService: _authService(),
+            onContinueWithoutAccount: () => router.push('/about'),
+            onAccountDone: () async {
+              // The boot-time session check ran before this login — refresh
+              // the signed-in flag or the redirect bounces back to /login.
+              _webUsername = await _authService().me();
+              if (!mounted) return;
+              setState(() {});
+              router.go('/');
+              _syncConsentsFromServer(); // restore the account's choices
+            },
+          ),
+        ),
+        GoRoute(
+          path: '/about',
+          builder: (context, state) =>
+              AboutScreen(onNext: () => router.push('/consent')),
+        ),
         GoRoute(
           path: '/consent',
           builder: (context, state) => OnboardingScreen(
             controller: consent,
             onDone: () {
               onboardingDone = true;
-              router.pop();
+              // Persist even an untouched all-off decision — otherwise a
+              // refresh finds nothing on the server and re-gates the user.
+              unawaited(_persistConsents(consent.grants));
+              if (kIsWeb && _webUsername == null) {
+                router.go('/'); // the flow's consent step enters the app
+              } else {
+                router.pop(); // signed-in review from the banner
+              }
             },
           ),
         ),
@@ -276,44 +301,6 @@ class _AppScopeState extends State<AppScope> {
         onOpenConsent: () => router.push('/consent'),
       );
 
-  MaterialApp _webFlowScaffold() {
-    Widget step;
-    switch (_webFlowStep!) {
-      case WebFlowStep.login:
-        step = LoginScreen(
-          authService: _authService(),
-          onContinueWithoutAccount: () =>
-              _showFlowStep(WebFlowStep.about, advance: true),
-          onAccountDone: () {
-            setState(() => _webFlowStep = null);
-            _syncConsentsFromServer(); // restore the account's choices
-          },
-        );
-      case WebFlowStep.about:
-        step = AboutScreen(onNext: () => _showFlowStep(WebFlowStep.consent, advance: true));
-      case WebFlowStep.consent:
-        step = OnboardingScreen(
-          controller: consent,
-          onDone: () => setState(() {
-            _webFlowStep = null;
-            onboardingDone = true; // the web flow's consent step enters the app
-          }),
-        );
-    }
-    return MaterialApp(
-      theme: AppTheme.light(),
-      locale: _localeOrNull,
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: const [Locale('de'), Locale('en')],
-      home: step,
-    );
-  }
-
   AuthService _authService() => AuthService(baseUrl: apiBaseUrl.toString());
 
 
@@ -354,9 +341,8 @@ class _AppScopeState extends State<AppScope> {
     }
     if (kIsWeb && !_webFlowChecked) {
       _checkWebFlow();
-    }
-    if (kIsWeb && _webFlowStep != null) {
-      return _webFlowScaffold();
+      // The session check decides the first route; hold the shell until then.
+      return const MaterialApp(home: Scaffold(body: Center(child: CircularProgressIndicator())));
     }
     return MaterialApp.router(
       theme: AppTheme.light(),

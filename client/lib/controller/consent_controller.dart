@@ -53,6 +53,14 @@ class ConsentController {
     _notify();
   }
 
+  /// Current grants (public for the flow-completion server push — an
+  /// all-off decision must persist too, or every refresh re-gates).
+  Map<String, bool> get grants => _grants();
+
+  /// Pushes the current grants even without a toggle change (gate
+  /// completion) — an all-off decision must persist too.
+  void forcePersist() => onPersist?.call(grants);
+
   Map<String, bool> _grants() => {
         'consent_cloud': cloudAllowed,
         'consent_store': storeAllowed,

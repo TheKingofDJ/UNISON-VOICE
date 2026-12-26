@@ -134,11 +134,13 @@ class AppScaffold extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < desktopBreakpoint) return child;
+        final routeSelected = selected ?? _selectedFromRoute(context);
+        if (routeSelected == _subpageNoNav) return child;
         return Column(
           children: [
             AppNavBar(
               items: items,
-              selected: selected ?? _selectedFromRoute(context),
+              selected: routeSelected,
               onSelect: (label) {
                 final item = items.firstWhere((i) => i.label == label);
                 context.push(item.route);
@@ -154,6 +156,11 @@ class AppScaffold extends StatelessWidget {
   String? _selectedFromRoute(BuildContext context) {
     try {
       final location = GoRouterState.of(context).matchedLocation;
+      if (location != '/') {
+        // Subpages keep their own BrandAppBar (approved desktop mockups:
+        // navbar on home, back-arrow header on subpages — no double bar).
+        return _subpageNoNav;
+      }
       for (final item in items) {
         if (location == item.route ||
             (item.route != '/' && location.startsWith(item.route))) {
@@ -165,4 +172,7 @@ class AppScaffold extends StatelessWidget {
     }
     return null;
   }
+
+  /// Sentinel: render the child without the nav bar.
+  static const _subpageNoNav = '‹no-nav›';
 }

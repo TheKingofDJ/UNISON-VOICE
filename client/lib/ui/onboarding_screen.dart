@@ -46,55 +46,64 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final body = Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
-        child: ListView(
-          padding: const EdgeInsets.all(20),
+        child: Column(
           children: [
-            Text(l10n.onboardingTitle, style: Theme.of(context).textTheme.headlineMedium),
-            const SizedBox(height: 8),
-            Text(l10n.onboardingIntro, style: Theme.of(context).textTheme.bodyLarge),
-            const SizedBox(height: 12),
-            _DraftNotice(label: l10n.draftNotice),
-            const SizedBox(height: 16),
-            _ConsentCard(
-              title: l10n.consentCloudTitle,
-              body: l10n.consentCloudBody,
-              granted: controller.cloudAllowed,
-              onChanged: (value) => controller.setCloudAllowed(value),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  Text(l10n.onboardingTitle, style: Theme.of(context).textTheme.headlineMedium),
+                  const SizedBox(height: 8),
+                  Text(l10n.onboardingIntro, style: Theme.of(context).textTheme.bodyLarge),
+                  const SizedBox(height: 12),
+                  _DraftNotice(label: l10n.draftNotice),
+                  const SizedBox(height: 16),
+                  _ConsentCard(
+                    title: l10n.consentCloudTitle,
+                    body: l10n.consentCloudBody,
+                    granted: controller.cloudAllowed,
+                    onChanged: (value) => controller.setCloudAllowed(value),
+                  ),
+                  const SizedBox(height: 16),
+                  _ConsentCard(
+                    title: l10n.consentStoreTitle,
+                    body: l10n.consentStoreBody,
+                    granted: controller.storeAllowed,
+                    onChanged: (value) => controller.setStoreAllowed(value),
+                  ),
+                  const SizedBox(height: 16),
+                  _ConsentCard(
+                    title: l10n.consentRecordingsTitle,
+                    body: l10n.consentRecordingsBody,
+                    granted: controller.recordingsAllowed,
+                    onChanged: (value) => controller.setRecordingsAllowed(value),
+                  ),
+                  const SizedBox(height: 16),
+                  // Shared model: switch DISABLED until the team approves it —
+                  // the explanation says so plainly (Phase 4 design §2).
+                  _ConsentCard(
+                    title: l10n.consentSharedTitle,
+                    body: l10n.consentSharedBody,
+                    granted: controller.sharedAllowed,
+                    onChanged: null,
+                    enabled: false,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(l10n.offlineOnlyHint, style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ),
             ),
-            const SizedBox(height: 16),
-            _ConsentCard(
-              title: l10n.consentStoreTitle,
-              body: l10n.consentStoreBody,
-              granted: controller.storeAllowed,
-              onChanged: (value) => controller.setStoreAllowed(value),
-            ),
-            const SizedBox(height: 16),
-            _ConsentCard(
-              title: l10n.consentRecordingsTitle,
-              body: l10n.consentRecordingsBody,
-              granted: controller.recordingsAllowed,
-              onChanged: (value) => controller.setRecordingsAllowed(value),
-            ),
-            const SizedBox(height: 16),
-            // Shared model: switch DISABLED until the team approves it —
-            // the explanation says so plainly (Phase 4 design §2).
-            _ConsentCard(
-              title: l10n.consentSharedTitle,
-              body: l10n.consentSharedBody,
-              granted: controller.sharedAllowed,
-              onChanged: null,
-              enabled: false,
-            ),
-            const SizedBox(height: 16),
-            Text(l10n.offlineOnlyHint, style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 16),
-            FilledButton(
-              // Always enabled: both switches off is a valid choice (offline).
-              onPressed: widget.onDone,
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 64)),
-              child: Text(
-                controller.cloudAllowed ? l10n.continueLabel : l10n.weiterOffline,
-                style: const TextStyle(fontSize: 18),
+            // Bottom-pinned: the CTA stays reachable without scrolling.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+              child: FilledButton(
+                // Always enabled: both switches off is a valid choice (offline).
+                onPressed: widget.onDone,
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 64)),
+                child: Text(
+                  controller.cloudAllowed ? l10n.continueLabel : l10n.weiterOffline,
+                  style: const TextStyle(fontSize: 18),
+                ),
               ),
             ),
           ],

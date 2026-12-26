@@ -142,4 +142,30 @@ void main() {
     await tester.pump();
     expect(find.text('Cloud-Verarbeitung aus — Einwilligung prüfen'), findsNothing);
   });
+
+  testWidgets('a late server restore dismisses the consent gate (refresh case)',
+      (tester) async {
+    late StateSetter setState;
+    var done = false;
+    await tester.pumpWidget(_wrap(StatefulBuilder(
+      builder: (context, setter) {
+        setState = setter;
+        return HomeShell(
+          store: InMemoryLocalStore(),
+          consent: ConsentController(InMemoryLocalStore()),
+          locale: LocaleController(InMemoryLocalStore()),
+          initialOnboardingDone: done,
+        );
+      },
+    )));
+    await tester.pump();
+    // Gate first (restore not arrived yet).
+    expect(find.text('Willkommen bei Unison Voice'), findsWidgets); // app bar + headline
+    // The server restore lands after the first build.
+    setState(() => done = true);
+    await tester.pump();
+    // Home content replaces the gate.
+    expect(find.text('Jede Stimme verdient es, verstanden zu werden.'),
+        findsOneWidget);
+  });
 }
