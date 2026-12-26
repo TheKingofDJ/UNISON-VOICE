@@ -826,6 +826,54 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Aufnahmen speichern'**
   String get consentRecordingsLabel;
+
+  /// No description provided for @aboutTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Über Unison Voice'**
+  String get aboutTitle;
+
+  /// No description provided for @aboutBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Unison Voice ist ein Forschungsprototyp des DHBW-Studienprojekts INDIS. Die App hilft Erwachsenen mit Dysarthrie oder Sprechapraxie, im Alltag auf Deutsch verstanden zu werden: sprechen, prüfen, absenden. Sie gibt wieder, was gesagt wurde — nicht was gemeint war.'**
+  String get aboutBody;
+
+  /// No description provided for @aboutBody2.
+  ///
+  /// In de, this message translates to:
+  /// **'Sie ist kein Medizinprodukt, stellt keine Diagnose und ersetzt keine Therapie. Die Erkennung kann falsch sein — deshalb prüfst du jeden Satz vor der Ausgabe.'**
+  String get aboutBody2;
+
+  /// No description provided for @teamLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Team'**
+  String get teamLabel;
+
+  /// No description provided for @aboutNext.
+  ///
+  /// In de, this message translates to:
+  /// **'Weiter'**
+  String get aboutNext;
+
+  /// No description provided for @continueWithoutAccount.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Konto fortfahren'**
+  String get continueWithoutAccount;
+
+  /// No description provided for @weiterOffline.
+  ///
+  /// In de, this message translates to:
+  /// **'Weiter — nur offline starten'**
+  String get weiterOffline;
+
+  /// No description provided for @researchNote.
+  ///
+  /// In de, this message translates to:
+  /// **'Forschungsprototyp — keine medizinischen Aussagen.'**
+  String get researchNote;
 }
 
 class _AppLocalizationsDelegate

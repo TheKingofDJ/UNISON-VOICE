@@ -92,7 +92,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               // Always enabled: both switches off is a valid choice (offline).
               onPressed: widget.onDone,
               style: FilledButton.styleFrom(minimumSize: const Size(0, 64)),
-              child: Text(l10n.continueLabel, style: const TextStyle(fontSize: 18)),
+              child: Text(
+                controller.cloudAllowed ? l10n.continueLabel : l10n.weiterOffline,
+                style: const TextStyle(fontSize: 18),
+              ),
             ),
           ],
         ),

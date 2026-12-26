@@ -11,13 +11,17 @@ import 'device_identity.dart';
 /// An expired/missing session NEVER blocks speaking — the speech pipeline
 /// uses the device token and the offline engine (Phase 3 design §2).
 class AuthService {
-  AuthService({required this.baseUrl, KeyValueStore? storage, http.Client? httpClient})
+  AuthService({required this.baseUrl, KeyValueStore? storage, http.Client? httpClient, bool? webCookieSession})
       : _storage = storage ?? SecureKeyValueStore(),
-        _http = httpClient ?? http.Client();
+        _http = httpClient ?? http.Client(),
+        webCookieSession = webCookieSession ?? kIsWeb;
 
   final String baseUrl;
   final KeyValueStore _storage;
   final http.Client _http;
+
+  /// Web: the __Host- cookie carries the session (no stored token needed).
+  final bool webCookieSession;
 
   static const _tokenKey = 'account_session_token';
   String? _cachedToken;
@@ -29,7 +33,7 @@ class AuthService {
     final token = _cachedToken ?? await _storage.read(_tokenKey);
     return {
       if (token != null) 'X-Session-Token': token,
-      if (!kIsWeb) 'X-Client': 'mobile', // ask for the body token (secure storage)
+      if (!webCookieSession) 'X-Client': 'mobile', // ask for the body token
       'content-type': 'application/json',
     };
   }
@@ -64,7 +68,9 @@ class AuthService {
 
   Future<String?> me() async {
     final token = _cachedToken ?? await _storage.read(_tokenKey);
-    if (token == null) return null;
+    // Web: the __Host- cookie carries the session even without a stored
+    // token — ask the server. Mobile: no token means no session.
+    if (token == null && !webCookieSession) return null;
     try {
       final response = await _http.get(
         Uri.parse('$baseUrl/auth/me'),

@@ -399,4 +399,31 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get consentRecordingsLabel => 'Aufnahmen speichern';
+
+  @override
+  String get aboutTitle => 'Über Unison Voice';
+
+  @override
+  String get aboutBody =>
+      'Unison Voice ist ein Forschungsprototyp des DHBW-Studienprojekts INDIS. Die App hilft Erwachsenen mit Dysarthrie oder Sprechapraxie, im Alltag auf Deutsch verstanden zu werden: sprechen, prüfen, absenden. Sie gibt wieder, was gesagt wurde — nicht was gemeint war.';
+
+  @override
+  String get aboutBody2 =>
+      'Sie ist kein Medizinprodukt, stellt keine Diagnose und ersetzt keine Therapie. Die Erkennung kann falsch sein — deshalb prüfst du jeden Satz vor der Ausgabe.';
+
+  @override
+  String get teamLabel => 'Das Team';
+
+  @override
+  String get aboutNext => 'Weiter';
+
+  @override
+  String get continueWithoutAccount => 'Ohne Konto fortfahren';
+
+  @override
+  String get weiterOffline => 'Weiter — nur offline starten';
+
+  @override
+  String get researchNote =>
+      'Forschungsprototyp — keine medizinischen Aussagen.';
 }

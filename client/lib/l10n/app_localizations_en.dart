@@ -393,4 +393,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get consentRecordingsLabel => 'Store recordings';
+
+  @override
+  String get aboutTitle => 'About Unison Voice';
+
+  @override
+  String get aboutBody =>
+      'Unison Voice is a research prototype from the DHBW INDIS project. The app helps adults with dysarthria or apraxia of speech be understood in everyday German: speak, review, send. It repeats what was said — not what was meant.';
+
+  @override
+  String get aboutBody2 =>
+      'It is not a medical device, makes no diagnosis and replaces no therapy. Recognition can be wrong — that is why you review every sentence.';
+
+  @override
+  String get teamLabel => 'The team';
+
+  @override
+  String get aboutNext => 'Continue';
+
+  @override
+  String get continueWithoutAccount => 'Continue without an account';
+
+  @override
+  String get weiterOffline => 'Continue — offline start';
+
+  @override
+  String get researchNote => 'Research prototype — no medical claims.';
 }

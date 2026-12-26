@@ -121,5 +121,13 @@
   "myDataExport": "Export",
   "myDataDeleteOne": "Delete this entry",
   "myDataDeleteAll": "Delete all",
-  "consentRecordingsLabel": "Store recordings"
+  "consentRecordingsLabel": "Store recordings",
+  "aboutTitle": "About Unison Voice",
+  "aboutBody": "Unison Voice is a research prototype from the DHBW INDIS project. The app helps adults with dysarthria or apraxia of speech be understood in everyday German: speak, review, send. It repeats what was said — not what was meant.",
+  "aboutBody2": "It is not a medical device, makes no diagnosis and replaces no therapy. Recognition can be wrong — that is why you review every sentence.",
+  "teamLabel": "The team",
+  "aboutNext": "Continue",
+  "continueWithoutAccount": "Continue without an account",
+  "weiterOffline": "Continue — offline start",
+  "researchNote": "Research prototype — no medical claims."
 }

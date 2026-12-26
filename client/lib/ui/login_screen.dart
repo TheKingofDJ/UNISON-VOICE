@@ -14,11 +14,18 @@ class LoginScreen extends StatefulWidget {
   const LoginScreen({
     required this.authService,
     this.initialMode = LoginMode.login,
+    this.onContinueWithoutAccount,
+    this.onAccountDone,
     super.key,
   });
 
   final AuthService authService;
   final LoginMode initialMode;
+
+  /// Web flow: "Ohne Konto fortfahren" follows the same flow (About →
+  /// Consent → App) without creating an account.
+  final VoidCallback? onContinueWithoutAccount;
+  final VoidCallback? onAccountDone;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -55,6 +62,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (result.isOk) {
+      widget.onAccountDone?.call();
       Navigator.of(context).pop(true);
       return;
     }
@@ -131,6 +139,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     style: const TextStyle(fontSize: 18),
                   ),
                 ),
+                const SizedBox(height: 12),
+                if (widget.onContinueWithoutAccount != null)
+                  OutlinedButton(
+                    onPressed: _busy ? null : widget.onContinueWithoutAccount,
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 64)),
+                    child: Text(l10n.continueWithoutAccount,
+                        style: const TextStyle(fontSize: 16), textAlign: TextAlign.center),
+                  ),
                 const SizedBox(height: 12),
                 TextButton(
                   onPressed: () => setState(() {

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
@@ -15,12 +16,17 @@ import 'services/training_sample.dart';
 import 'services/auth_service.dart';
 import 'services/session.dart';
 import 'services/wav_player.dart';
+import 'ui/about_screen.dart';
 import 'ui/glossary_screen.dart';
+import 'ui/login_screen.dart';
 import 'ui/intro_splash.dart';
 import 'ui/home_shell.dart';
 import 'ui/result_screen.dart';
+import 'ui/onboarding_screen.dart';
 import 'ui/settings_screen.dart';
 import 'ui/talk_screen.dart';
+
+enum WebFlowStep { login, about, consent }
 
 /// App navigation. Real URL routes so the browser Back button pops within
 /// Flutter (no reload, no state loss) and every non-Talk screen has a
@@ -49,6 +55,13 @@ class _AppScopeState extends State<AppScope> {
   String _pseudonym = 'unknown';
   bool onboardingDone = false;
 
+  /// Web-only first-visit flow: video (shell) → Login → About → Consent →
+  /// App. Signed-in returning users (cookie survives refresh) skip straight
+  /// to the app. Mobile keeps the onboarding gate.
+  WebFlowStep? _webFlowStep;
+  bool _webFlowChecked = false;
+  String? _webUsername;
+
 
   LocalStore get store => _store ?? (throw StateError('store not ready'));
   ConsentController get consent => _consent ?? (throw StateError('store not ready'));
@@ -61,6 +74,14 @@ class _AppScopeState extends State<AppScope> {
   void initState() {
     super.initState();
     _initStore();
+  }
+
+  Future<void> _checkWebFlow() async {
+    if (!kIsWeb || _webFlowChecked) return;
+    _webFlowChecked = true;
+    _webUsername = await _authService().me(); // cookie-based on web
+    if (!mounted) return;
+    setState(() => _webFlowStep = _webUsername == null ? WebFlowStep.login : null);
   }
 
   Future<void> _initStore() async {
@@ -163,6 +184,40 @@ class _AppScopeState extends State<AppScope> {
 
   Widget _root() => HomeShell(store: store, consent: consent, locale: locale, initialOnboardingDone: onboardingDone);
 
+  MaterialApp _webFlowScaffold() {
+    Widget step;
+    switch (_webFlowStep!) {
+      case WebFlowStep.login:
+        step = LoginScreen(
+          authService: _authService(),
+          onContinueWithoutAccount: () => setState(() => _webFlowStep = WebFlowStep.about),
+          onAccountDone: () => setState(() => _webFlowStep = null),
+        );
+      case WebFlowStep.about:
+        step = AboutScreen(onNext: () => setState(() => _webFlowStep = WebFlowStep.consent));
+      case WebFlowStep.consent:
+        step = OnboardingScreen(
+          controller: consent,
+          onDone: () => setState(() {
+            _webFlowStep = null;
+            onboardingDone = true; // the web flow's consent step enters the app
+          }),
+        );
+    }
+    return MaterialApp(
+      theme: AppTheme.light(),
+      locale: _localeOrNull,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [Locale('de'), Locale('en')],
+      home: step,
+    );
+  }
+
   AuthService _authService() => AuthService(baseUrl: 'http://localhost:8000');
 
 
@@ -200,6 +255,12 @@ class _AppScopeState extends State<AppScope> {
   Widget build(BuildContext context) {
     if (_store == null) {
       return const MaterialApp(home: Scaffold(body: Center(child: CircularProgressIndicator())));
+    }
+    if (kIsWeb && !_webFlowChecked) {
+      _checkWebFlow();
+    }
+    if (kIsWeb && _webFlowStep != null) {
+      return _webFlowScaffold();
     }
     return MaterialApp.router(
       theme: AppTheme.light(),

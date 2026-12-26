@@ -54,14 +54,16 @@ void main() {
       expect(sw.value, isFalse, reason: 'consents start off (Z-09)');
     }
     // Continue is always enabled — both off is a valid choice (offline only).
+    // Cloud off → the offline label (point 2 of the Step 3 approval).
     await tester.scrollUntilVisible(
-      find.text('Weiter'),
+      find.textContaining('Weiter'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
+    expect(find.text('Weiter — nur offline starten'), findsOneWidget);
     expect(
-      tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Weiter')).onPressed,
+      tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Weiter — nur offline starten')).onPressed,
       isNotNull,
     );
   });

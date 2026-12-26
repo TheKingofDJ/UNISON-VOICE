@@ -121,5 +121,13 @@
   "myDataExport": "Exportieren",
   "myDataDeleteOne": "Diesen Eintrag löschen",
   "myDataDeleteAll": "Alle löschen",
-  "consentRecordingsLabel": "Aufnahmen speichern"
+  "consentRecordingsLabel": "Aufnahmen speichern",
+  "aboutTitle": "Über Unison Voice",
+  "aboutBody": "Unison Voice ist ein Forschungsprototyp des DHBW-Studienprojekts INDIS. Die App hilft Erwachsenen mit Dysarthrie oder Sprechapraxie, im Alltag auf Deutsch verstanden zu werden: sprechen, prüfen, absenden. Sie gibt wieder, was gesagt wurde — nicht was gemeint war.",
+  "aboutBody2": "Sie ist kein Medizinprodukt, stellt keine Diagnose und ersetzt keine Therapie. Die Erkennung kann falsch sein — deshalb prüfst du jeden Satz vor der Ausgabe.",
+  "teamLabel": "Das Team",
+  "aboutNext": "Weiter",
+  "continueWithoutAccount": "Ohne Konto fortfahren",
+  "weiterOffline": "Weiter — nur offline starten",
+  "researchNote": "Forschungsprototyp — keine medizinischen Aussagen."
 }
