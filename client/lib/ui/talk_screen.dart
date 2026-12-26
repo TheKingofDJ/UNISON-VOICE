@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../theme/brand.dart';
 import '../theme/motion.dart';
 import 'brand_app_bar.dart';
+import 'app_scaffold.dart';
 import 'waveform.dart';
 
 /// Talk screen — calm conversation layout (approved mockup, 24.12.2026):
@@ -60,6 +61,8 @@ class _TalkScreenState extends State<TalkScreen> with SingleTickerProviderStateM
   @override
   void dispose() {
     widget.controller.removeListener(_onControllerChanged);
+    // Leaving the screen mid-utterance must release the microphone.
+    widget.controller.cancelListening();
     _shake.dispose();
     super.dispose();
   }
@@ -140,7 +143,7 @@ class _TalkScreenState extends State<TalkScreen> with SingleTickerProviderStateM
 
     return Scaffold(
       appBar: BrandAppBar(title: l10n.talkTitle),
-      body: SafeArea(child: body),
+      body: AppScaffold(child: SafeArea(child: body)),
     );
   }
 }

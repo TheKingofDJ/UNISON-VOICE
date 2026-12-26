@@ -33,6 +33,15 @@ class TalkController extends ChangeNotifierBase {
   final AudioCapture? _capture;
   StreamSubscription<void>? _captureSub;
 
+  /// The capture instance started for the current utterance; stopped and
+  /// released on button release, cancel, error, screen exit and dispose —
+  /// a mic that keeps recording is a privacy bug, never a state.
+  AudioCapture? _activeCapture;
+  StreamController<Uint8List>? _captureSink;
+
+  /// Test hook: the bridge stream from the mic is closed after a stop.
+  bool get isCaptureStreamClosed => _captureSink == null || _captureSink!.isClosed;
+
   TalkState _state = TalkState.idle;
   TranscriptResult? _result;
   final _amplitudes = <double>[];
@@ -70,18 +79,23 @@ class TalkController extends ChangeNotifierBase {
     if (_state == TalkState.listening) return;
     _state = TalkState.listening;
     notifyListeners();
-    await _router.startSession(cloudConsent: _cloudConsent);
+    try {
+      await _router.startSession(cloudConsent: _cloudConsent);
 
-    final capture = _capture;
-    if (capture != null) {
-      // Real mic: every PCM frame goes to the router (shadow buffer + engine)
-      // and its RMS drives the waveform.
-      _captureSub = (await _streamCapture(capture)).listen((frame) {
-        _router.recordFrame(frame);
-        _amplitudes.add(amplitudeOfPcm(frame));
-        notifyListeners();
-      });
-    } else {
+      final capture = _capture;
+      if (capture != null) {
+        // Real mic: every PCM frame goes to the router (shadow buffer + engine)
+        // and its RMS drives the waveform.
+        _activeCapture = capture;
+        final sink = StreamController<Uint8List>();
+        _captureSink = sink;
+        await capture.start(sink.add);
+        _captureSub = sink.stream.listen((frame) {
+          _router.recordFrame(frame);
+          _amplitudes.add(amplitudeOfPcm(frame));
+          notifyListeners();
+        });
+      } else {
       // Synthetic source (tests, web demo without mic permission): amplitude
       // frames every 90 ms keep the sine wave moving while the button is held.
       final random = Random();
@@ -94,23 +108,55 @@ class TalkController extends ChangeNotifierBase {
         _amplitudes.add(0.3 + random.nextDouble() * 0.6);
         notifyListeners();
       }));
+      }
+    } on Object {
+      // Start failed (permission, session): release whatever opened and
+      // surface the error state — never leave the mic half-started. No
+      // rethrow: the UI already shows the error state.
+      await _shutdownCapture();
+      _state = TalkState.error;
+      notifyListeners();
     }
+  }
+
+  /// Stops and releases the mic, closes the bridge stream. Safe to call
+  /// from any state.
+  Future<void> _shutdownCapture() async {
+    for (final timer in _frameTimerDisposers) {
+      timer.cancel();
+    }
+    _frameTimerDisposers.clear();
+    await _captureSub?.cancel();
+    _captureSub = null;
+    final sink = _captureSink;
+    _captureSink = null;
+    // Not awaited: close() on a never-listened controller completes only
+    // when a consumer drains it — the isClosed flag is what matters here.
+    if (sink != null) unawaited(sink.close());
+    final capture = _activeCapture;
+    _activeCapture = null;
+    await capture?.stop();
   }
 
   /// Release of the hold-to-talk button: end of utterance. Idempotent —
   /// a second trigger (button + long-press end) must not restart processing.
   void stopListening() {
     if (_state != TalkState.listening) return;
-    for (final timer in _frameTimerDisposers) {
-      timer.cancel();
-    }
-    _frameTimerDisposers.clear();
-    _captureSub?.cancel();
-    _captureSub = null;
+    unawaited(_shutdownCapture());
     _state = TalkState.processing;
     notifyListeners();
     _pending = Completer<TranscriptResult>();
     _complete();
+  }
+
+  /// Leaving the Talk screen or logging out mid-utterance: release the mic
+  /// and discard the partial utterance without processing it.
+  void cancelListening() {
+    if (_state != TalkState.listening) return;
+    unawaited(_shutdownCapture());
+    _state = TalkState.idle;
+    _amplitudes.clear();
+    notifyListeners();
   }
 
   static const _minProcessingDisplay = Duration(milliseconds: 600);
@@ -144,16 +190,6 @@ class TalkController extends ChangeNotifierBase {
     notifyListeners();
   }
 
-  Stream<Uint8List> _streamCapture(AudioCapture capture) async* {
-    // AudioCapture pushes via callback; bridge it into a stream so the
-    // subscription lifecycle stays in one place.
-    final controller = StreamController<Uint8List>();
-    await capture.start(controller.add);
-    await for (final frame in controller.stream) {
-      yield frame;
-    }
-  }
-
   /// User picked a candidate / confirmed; returns the text to speak.
   String confirmedText(int index) {
     final result = _result;
@@ -175,10 +211,7 @@ class TalkController extends ChangeNotifierBase {
 
   @override
   void dispose() {
-    for (final timer in _frameTimerDisposers) {
-      timer.cancel();
-    }
-    _captureSub?.cancel();
+    unawaited(_shutdownCapture());
     super.dispose();
   }
 }
