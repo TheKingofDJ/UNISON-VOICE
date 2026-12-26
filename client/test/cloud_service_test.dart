@@ -90,4 +90,74 @@ void main() {
     service.addFrame(Uint8List.fromList([1, 2, 3]));
     expect(socket.sent.whereType<Uint8List>(), isNotEmpty);
   });
+
+  test('a second utterance returns the SECOND transcript, not the first',
+      () async {
+    final socket = _FakeSocket();
+    final service = CloudSpeechTranslationService(socket: socket);
+    await service.start(_cfg());
+
+    service.handleServerMessage(jsonEncode({
+      'type': 'transcript_result',
+      'raw': 'erste',
+      'normalized': 'Erste.',
+      'candidates': ['Erste.'],
+      'confidence': 0.8,
+    }));
+    final first = await service.finishUtterance();
+    expect(first.raw, 'erste');
+
+    service.handleServerMessage(jsonEncode({
+      'type': 'transcript_result',
+      'raw': 'zweite',
+      'normalized': 'Zweite.',
+      'candidates': ['Zweite.'],
+      'confidence': 0.9,
+    }));
+    final second = await service.finishUtterance();
+    expect(second.raw, 'zweite');
+  });
+
+  test('a second synthesize returns the SECOND audio, not the first',
+      () async {
+    final socket = _FakeSocket();
+    final service = CloudSpeechTranslationService(socket: socket);
+    await service.start(_cfg());
+    final firstWav = Uint8List.fromList([1]);
+    final secondWav = Uint8List.fromList([2]);
+
+    service.handleServerBinary(firstWav);
+    service.handleServerMessage(jsonEncode({'type': 'tts_end'}));
+    await service.synthesize('erste');
+
+    Future(() {
+      service.handleServerBinary(secondWav);
+      service.handleServerMessage(jsonEncode({'type': 'tts_end'}));
+    });
+    final second = await service.synthesize('zweite');
+    expect(second, secondWav);
+  });
+
+  test('a server error fails the pending utterance immediately, not by timeout',
+      () async {
+    final socket = _FakeSocket();
+    final service = CloudSpeechTranslationService(socket: socket);
+    await service.start(_cfg());
+
+    final pending = service.finishUtterance();
+    service.handleServerMessage(
+        jsonEncode({'type': 'error', 'code': 'consent_required'}));
+    await expectLater(pending, throwsA(anything));
+  });
+
+  test('a server error fails a pending synthesize immediately', () async {
+    final socket = _FakeSocket();
+    final service = CloudSpeechTranslationService(socket: socket);
+    await service.start(_cfg());
+
+    final pending = service.synthesize('Hallo');
+    service.handleServerMessage(
+        jsonEncode({'type': 'error', 'code': 'tts_failed'}));
+    await expectLater(pending, throwsA(anything));
+  });
 }
