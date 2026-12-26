@@ -12,6 +12,9 @@ abstract interface class ServiceRouterProtocol {
   Future<RoutedUtterance> completeUtterance({required bool cloudConsent});
   Future<Uint8List?> synthesize(String text);
 
+  /// Shuts the engines and the socket down (screen exit, dispose).
+  Future<void> close();
+
   /// Live transcript while speech is detected; null when nothing is heard.
   String? get liveHeardText;
 

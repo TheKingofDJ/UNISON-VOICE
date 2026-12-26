@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:unison_voice/services/api_config.dart' show apiBaseUrl;
 import 'package:unison_voice/services/cloud_service.dart';
 import 'package:unison_voice/services/speech_translation_service.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -26,7 +27,9 @@ void main() {
         glossary: ['Brötchen'],
       ));
     } catch (_) {
-      // No native server running — skip without failing the offline suite.
+      // Loud, visible skip: an invisible no-op hides a broken integration.
+      // ignore: avoid_print
+      print('SKIP integration_native_server_test: no server on $apiBaseUrl — start uvicorn to run it.');
       return;
     }
 

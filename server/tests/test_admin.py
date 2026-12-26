@@ -160,7 +160,6 @@ class TestDeletion:
         # The invitation slot is re-issuable.
         rows = env["accounts"].connect().execute(
             "SELECT id, used_by FROM invitations").fetchall()
-        print("INV:", [dict(r) for r in rows])
         second = env["client"].post("/auth/signup", json={
             "username": "pilot02", "password": "GutesPasswort!23",
             "invite_code": "INVITECODE12345", "adult": True,

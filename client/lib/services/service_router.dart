@@ -50,8 +50,6 @@ class ServiceRouter implements ServiceRouterProtocol {
   /// Device token for session_start; injected once onboarding exists.
   final String deviceToken;
 
-  String get _deviceToken => deviceToken;
-
   final List<Uint8List> _shadow = [];
   bool _cloudActive = false;
 
@@ -93,7 +91,7 @@ class ServiceRouter implements ServiceRouterProtocol {
   }
 
   SessionConfig _configFor(SpeechTranslationService service) => SessionConfig(
-        deviceToken: _deviceToken,
+        deviceToken: deviceToken,
         cloudConsent: identical(service, _cloud),
         glossary: glossary,
         correctionPairs: correctionPairs,

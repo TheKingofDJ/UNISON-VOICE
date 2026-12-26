@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
+import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 import '../theme/brand.dart';
 
@@ -30,7 +31,6 @@ class _IntroSplashState extends State<IntroSplash> {
   VideoPlayerController? _controller;
   bool _reveal = false;
   Timer? _timeout;
-  Object? _error;
 
   @override
   void initState() {
@@ -65,7 +65,6 @@ class _IntroSplashState extends State<IntroSplash> {
       // Hard fallback: whatever happens, the app proceeds after 8 s.
       _timeout = Timer(const Duration(seconds: 8), () => _revealNow());
     } on Object catch (e) {
-      _error = e;
       _finishAfter(Duration.zero); // never block startup or offline mode
     }
   }
@@ -144,7 +143,8 @@ class _IntroSplashState extends State<IntroSplash> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Jede Stimme verdient es, verstanden zu werden.',
+                        // Nullable lookup: bare test hosts have no delegates.
+                        Localizations.of<AppLocalizations>(context, AppLocalizations)?.coreLine ?? '',
                         style: AppTypography.accent(context).copyWith(color: Brand.weiss),
                       ),
                     ],

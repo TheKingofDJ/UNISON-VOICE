@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../l10n/app_localizations.dart';
+
 import '../theme/brand.dart';
 
 /// One navigation destination in the desktop top bar (approved Step 3
@@ -117,12 +119,13 @@ class AppScaffold extends StatelessWidget {
 
   static const desktopBreakpoint = 1024.0;
 
-  /// Signed-in and guest app destinations (approved desktop mockup order).
-  static const items = [
-    AppNavItem('Sprechen', '/'),
-    AppNavItem('Wörter', '/words'),
-    AppNavItem('Einstellungen', '/settings'),
-  ];
+  /// Signed-in and guest app destinations (approved desktop mockup order);
+  /// labels resolve through l10n at build time.
+  static List<AppNavItem> items(AppLocalizations l10n) => [
+        AppNavItem(l10n.talkTitle, '/'),
+        AppNavItem(l10n.navGlossary, '/words'),
+        AppNavItem(l10n.navSettings, '/settings'),
+      ];
 
   final Widget child;
 
@@ -131,19 +134,22 @@ class AppScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < desktopBreakpoint) return child;
-        final routeSelected = selected ?? _selectedFromRoute(context);
+        final routeSelected = selected ?? _selectedFromRoute(context, l10n);
         if (routeSelected == _subpageNoNav) return child;
         return Column(
           children: [
             AppNavBar(
-              items: items,
+              items: items(l10n),
               selected: routeSelected,
               onSelect: (label) {
-                final item = items.firstWhere((i) => i.label == label);
-                context.push(item.route);
+                final item =
+                    items(l10n).firstWhere((i) => i.label == label);
+                // Top-level nav switches destinations; it must not stack.
+                context.go(item.route);
               },
             ),
             Expanded(child: child),
@@ -153,7 +159,7 @@ class AppScaffold extends StatelessWidget {
     );
   }
 
-  String? _selectedFromRoute(BuildContext context) {
+  String? _selectedFromRoute(BuildContext context, AppLocalizations l10n) {
     try {
       final location = GoRouterState.of(context).matchedLocation;
       if (location != '/') {
@@ -161,7 +167,7 @@ class AppScaffold extends StatelessWidget {
         // navbar on home, back-arrow header on subpages — no double bar).
         return _subpageNoNav;
       }
-      for (final item in items) {
+      for (final item in items(l10n)) {
         if (location == item.route ||
             (item.route != '/' && location.startsWith(item.route))) {
           return item.label;
@@ -173,6 +179,5 @@ class AppScaffold extends StatelessWidget {
     return null;
   }
 
-  /// Sentinel: render the child without the nav bar.
   static const _subpageNoNav = '‹no-nav›';
 }

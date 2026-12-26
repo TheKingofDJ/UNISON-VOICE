@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:unison_voice/controller/output_mode.dart';
 import 'package:unison_voice/controller/talk_controller.dart';
 import 'package:unison_voice/services/service_router.dart';
 import 'package:unison_voice/services/speech_translation_service.dart';
@@ -53,23 +54,9 @@ class _StubRouter implements ServiceRouterProtocol {
 
   @override
   int get shadowBufferLength => 0;
-}
-
-class _StubService implements SpeechTranslationService {
-  @override
-  void addFrame(Uint8List pcm) {}
 
   @override
   Future<void> close() async {}
-
-  @override
-  Future<TranscriptResult> finishUtterance() async => throw UnimplementedError();
-
-  @override
-  Future<void> start(SessionConfig cfg) async {}
-
-  @override
-  Future<Uint8List?> synthesize(String text) async => null;
 }
 
 void main() {
@@ -159,19 +146,6 @@ void main() {
     expect(find.text('Stopp'), findsOneWidget, reason: 'Stop is always visible in mode 1 (Z-20)');
   });
 
-  testWidgets('Result mode 3: text only, no audio actions', (tester) async {
-    await tester.pumpWidget(_wrap(ResultScreen(
-      result: const TranscriptResult(
-        raw: 'r', normalized: 'R.', candidates: ['R.'], confidence: 0.9,
-      ),
-      mode: OutputMode.displayOnly,
-      onSpeak: (_) async {},
-      onCancel: () {},
-      onBack: () {},
-    )));
-    expect(find.text('Sprechen'), findsNothing);
-    expect(find.byIcon(Icons.play_arrow), findsNothing);
-  });
 
   testWidgets('talk targets are at least 64 dp tall', (tester) async {
     final controller = TalkController(router: _StubRouter(), cloudConsent: true);

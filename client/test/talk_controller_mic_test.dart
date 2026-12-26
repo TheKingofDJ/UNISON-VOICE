@@ -47,6 +47,9 @@ class _FakeRouter implements ServiceRouterProtocol {
 
   @override
   Future<Uint8List?> synthesize(String text) async => null;
+
+  @override
+  Future<void> close() async {}
 }
 
 void main() {
@@ -60,7 +63,7 @@ void main() {
     await controller.startListening();
     expect(capture.started, 1);
     controller.stopListening();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await controller.captureReleased;
     expect(capture.stopped, 1, reason: 'mic must be released with the button');
   });
 
@@ -74,7 +77,7 @@ void main() {
     );
     await controller.startListening();
     controller.cancelListening();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await controller.captureReleased;
     expect(capture.stopped, 1);
     expect(controller.state, TalkState.idle);
   });
@@ -88,7 +91,7 @@ void main() {
     );
     await controller.startListening();
     controller.dispose();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await controller.captureReleased;
     expect(capture.stopped, 1);
   });
 
@@ -115,7 +118,7 @@ void main() {
     );
     await controller.startListening();
     controller.stopListening();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await controller.captureReleased;
     expect(controller.isCaptureStreamClosed, isTrue);
   });
 }

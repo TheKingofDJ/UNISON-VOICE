@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../controller/output_mode.dart';
 import '../l10n/app_localizations.dart';
 import '../services/speech_translation_service.dart';
 import '../theme/app_theme.dart';
@@ -35,8 +36,6 @@ class ResultScreen extends StatefulWidget {
   @override
   State<ResultScreen> createState() => _ResultScreenState();
 }
-
-enum OutputMode { direct, review, displayOnly }
 
 class _ResultScreenState extends State<ResultScreen> {
   bool _speaking = false;

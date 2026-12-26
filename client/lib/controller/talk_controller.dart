@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import '../services/audio_capture.dart';
+import 'output_mode.dart';
 import '../services/vad_endpoint.dart';
 
 
@@ -42,6 +43,11 @@ class TalkController extends ChangeNotifierBase {
   /// Test hook: the bridge stream from the mic is closed after a stop.
   bool get isCaptureStreamClosed => _captureSink == null || _captureSink!.isClosed;
 
+  /// Completes when the mic is fully released (tests await this instead of
+  /// guessing with sleeps).
+  Future<void> get captureReleased => _released ?? Future.value();
+  Future<void>? _released;
+
   TalkState _state = TalkState.idle;
   TranscriptResult? _result;
   final _amplitudes = <double>[];
@@ -54,11 +60,10 @@ class TalkController extends ChangeNotifierBase {
 
   /// Output mode key ('direct' | 'review' | 'display'); review is the
   /// default (Z-06). Wired to the settings store in the platform phase.
-  String get outputMode => _outputMode;
-  String _outputMode = 'review';
+  OutputMode get outputMode => _outputMode;
+  OutputMode _outputMode = OutputMode.review;
 
-  set outputMode(String mode) {
-    assert(['direct', 'review', 'display'].contains(mode));
+  set outputMode(OutputMode mode) {
     _outputMode = mode;
   }
 
@@ -142,7 +147,7 @@ class TalkController extends ChangeNotifierBase {
   /// a second trigger (button + long-press end) must not restart processing.
   void stopListening() {
     if (_state != TalkState.listening) return;
-    unawaited(_shutdownCapture());
+    _released = _shutdownCapture();
     _state = TalkState.processing;
     notifyListeners();
     _pending = Completer<TranscriptResult>();
@@ -153,7 +158,7 @@ class TalkController extends ChangeNotifierBase {
   /// and discard the partial utterance without processing it.
   void cancelListening() {
     if (_state != TalkState.listening) return;
-    unawaited(_shutdownCapture());
+    _released = _shutdownCapture();
     _state = TalkState.idle;
     _amplitudes.clear();
     notifyListeners();
@@ -190,7 +195,6 @@ class TalkController extends ChangeNotifierBase {
     notifyListeners();
   }
 
-  /// User picked a candidate / confirmed; returns the text to speak.
   String confirmedText(int index) {
     final result = _result;
     if (result == null) return '';
@@ -211,7 +215,8 @@ class TalkController extends ChangeNotifierBase {
 
   @override
   void dispose() {
-    unawaited(_shutdownCapture());
+    _released = _shutdownCapture();
+    unawaited(_router.close()); // engines + socket must not outlive the screen
     super.dispose();
   }
 }

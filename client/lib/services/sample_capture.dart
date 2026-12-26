@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../app_settings.dart' as settings;
 import '../controller/consent_controller.dart';
 import 'training_sample.dart';
 
@@ -12,7 +13,7 @@ class SampleCaptureService {
     required this.profileStore,
     required this.consents,
     required this.pseudonym,
-    this.consentVersion = 'consents_v0.1-draft',
+    this.consentVersion = settings.consentVersion,
     this.now,
   });
 

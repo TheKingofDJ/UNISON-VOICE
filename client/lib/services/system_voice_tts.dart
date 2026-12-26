@@ -6,7 +6,6 @@ import 'offline_service.dart';
 
 /// System voice of the phone (Architecture v2.1 §4, offline TTS proposal;
 /// sherpa_onnx is the App-Store-legal upgrade path, Architecture v3).
-/// The platform speaks directly; no WAV bytes come back (null).
 class PlatformSystemVoiceTts implements SpeechOutput {
   final FlutterTts _tts = FlutterTts();
 

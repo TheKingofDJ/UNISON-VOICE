@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'device_identity.dart';
 import 'ffi_store.dart';
+import '../app_settings.dart';
 import 'local_store.dart';
 import 'sqlcipher_store.dart';
 
@@ -18,7 +19,7 @@ class ProfileStoreFactory {
 
   final KeyValueStore? _storage;
 
-  static const _dbKeyStorageKey = 'profile_db_key';
+  static const _dbKeyStorageKey = keyProfileDbKey;
   static final Random _random = Random.secure();
 
   String? _lastKey;

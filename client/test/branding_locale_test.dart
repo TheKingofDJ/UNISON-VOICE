@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:unison_voice/l10n/app_localizations.dart';
 
+import 'package:unison_voice/controller/output_mode.dart';
 import 'package:unison_voice/controller/consent_controller.dart';
 import 'package:unison_voice/controller/locale_controller.dart';
 import 'package:unison_voice/controller/talk_controller.dart';
@@ -43,23 +44,9 @@ class _StubRouter implements ServiceRouterProtocol {
 
   @override
   int get shadowBufferLength => 0;
-}
-
-class _StubService implements SpeechTranslationService {
-  @override
-  void addFrame(Uint8List pcm) {}
 
   @override
   Future<void> close() async {}
-
-  @override
-  Future<TranscriptResult> finishUtterance() async => throw UnimplementedError();
-
-  @override
-  Future<void> start(SessionConfig cfg) async {}
-
-  @override
-  Future<Uint8List?> synthesize(String text) async => null;
 }
 
 void main() {
@@ -126,6 +113,5 @@ void main() {
   });
 }
 
-void _main2() {}
 
 

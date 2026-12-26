@@ -52,6 +52,9 @@ class _StubRouter implements ServiceRouterProtocol {
 
   @override
   int get shadowBufferLength => 0;
+
+  @override
+  Future<void> close() async {}
 }
 
 class _StubService implements SpeechTranslationService {
@@ -116,4 +119,3 @@ void main() {
   });
 }
 
-void _extra() {}

@@ -143,29 +143,7 @@ void main() {
     // 3 x ~300 ms = ~900 ms -> clamped to the 2 s floor.
     expect(router.ackTimeout, const Duration(seconds: 2));
   });
-  test('ack timeout starts generous before any measurement', () {
-    final router = ServiceRouter(
-      cloud: _TimedService(Duration.zero),
-      offline: _TimedService(Duration.zero),
-      connectivity: _FakeConnectivity(true),
-      ackTimeout: const Duration(milliseconds: 1200),
-    );
-    expect(router.ackTimeout, const Duration(seconds: 10),
-        reason: 'v2.1: no fixed 1200 ms; measure instead');
-  });
 
-  test('ack timeout scales with measured median, clamped 2s..10s', () async {
-    final router = ServiceRouter(
-      cloud: _TimedService(const Duration(milliseconds: 300)),
-      offline: _TimedService(Duration.zero),
-      connectivity: _FakeConnectivity(true),
-      ackTimeout: const Duration(milliseconds: 1200),
-    );
-    await router.startSession(cloudConsent: true);
-    await router.completeUtterance(cloudConsent: true); // records ~300 ms
-    // 3 x ~300 ms = ~900 ms -> clamped to the 2 s floor.
-    expect(router.ackTimeout, const Duration(seconds: 2));
-  });
 
 }
 

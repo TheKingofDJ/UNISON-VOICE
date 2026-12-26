@@ -115,6 +115,4 @@ void main() {
   });
 }
 
-void _main2() {}
 
-void _unused2() {}

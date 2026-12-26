@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../app_settings.dart';
 import '../controller/consent_controller.dart';
+import '../controller/output_mode.dart';
 import '../controller/locale_controller.dart';
 import '../l10n/app_localizations.dart';
 import '../services/auth_service.dart';
@@ -49,7 +51,7 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  String _outputMode = 'review';
+  OutputMode _outputMode = OutputMode.review;
   double _pauseSeconds = 1.2;
   double _textScale = 1.0;
   bool _reduceMotion = false;
@@ -63,10 +65,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _load() async {
-    _outputMode = await widget.store.setting('output_mode') ?? 'review';
-    _pauseSeconds = double.tryParse(await widget.store.setting('pause_seconds') ?? '') ?? 1.2;
-    _textScale = double.tryParse(await widget.store.setting('text_scale') ?? '') ?? 1.0;
-    _reduceMotion = (await widget.store.setting('reduce_motion')) == 'true';
+    _outputMode = outputModeFromName(await widget.store.setting(keyOutputMode));
+    _pauseSeconds = double.tryParse(await widget.store.setting(keyPauseSeconds) ?? '') ?? defaultPauseSeconds;
+    _textScale = double.tryParse(await widget.store.setting(keyTextScale) ?? '') ?? 1.0;
+    _reduceMotion = (await widget.store.setting(keyReduceMotion)) == 'true';
     _notice = (await widget.store.setting('synthetic_notice')) == 'true';
     _accountName = await widget.authService.me();
     if (mounted) setState(() {});
@@ -92,16 +94,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _Group(
               heading: l10n.outputSection,
               children: [
-                SegmentedButton<String>(
+                SegmentedButton<OutputMode>(
                   segments: [
-                    ButtonSegment(value: 'direct', label: Text(l10n.modeDirect)),
-                    ButtonSegment(value: 'review', label: Text(l10n.modeReview)),
-                    ButtonSegment(value: 'display', label: Text(l10n.modeDisplay)),
+                    ButtonSegment(value: OutputMode.direct, label: Text(l10n.modeDirect)),
+                    ButtonSegment(value: OutputMode.review, label: Text(l10n.modeReview)),
+                    ButtonSegment(value: OutputMode.displayOnly, label: Text(l10n.modeDisplay)),
                   ],
                   selected: {_outputMode},
                   onSelectionChanged: (selection) async {
                     setState(() => _outputMode = selection.first);
-                    await widget.store.setSetting('output_mode', selection.first);
+                    await widget.store.setSetting(keyOutputMode, selection.first.name);
                   },
                 ),
                 const SizedBox(height: 8),
@@ -120,7 +122,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   format: (v) => '${v.toStringAsFixed(1)} s',
                   onChanged: (value) async {
                     setState(() => _pauseSeconds = value);
-                    await widget.store.setSetting('pause_seconds', value.toStringAsFixed(2));
+                    await widget.store.setSetting(keyPauseSeconds, value.toStringAsFixed(2));
                   },
                 ),
                 _SliderRow(
@@ -131,7 +133,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   format: (v) => '${(v * 100).round()} %',
                   onChanged: (value) async {
                     setState(() => _textScale = value);
-                    await widget.store.setSetting('text_scale', value.toStringAsFixed(2));
+                    await widget.store.setSetting(keyTextScale, value.toStringAsFixed(2));
                   },
                 ),
                 Row(
@@ -141,7 +143,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       value: _reduceMotion,
                       onChanged: (value) async {
                         setState(() => _reduceMotion = value);
-                        await widget.store.setSetting('reduce_motion', value ? 'true' : 'false');
+                        await widget.store.setSetting(keyReduceMotion, value ? 'true' : 'false');
                       },
                     ),
                   ],
@@ -356,9 +358,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // samples, stored DB key, consents.
     await widget.store.deleteAllData();
     await widget.profileStore.deleteAllForUser(widget.pseudonym);
-    await widget.store.deleteAllData(); // settings/consents live here too
     final keyStore = SecureKeyValueStore();
-    await keyStore.delete('profile_db_key');
+    await keyStore.delete(keyProfileDbKey);
     await keyStore.delete('account_session_token');
     await widget.consent.withdrawAll();
     if (mounted) setState(() => _accountName = null);

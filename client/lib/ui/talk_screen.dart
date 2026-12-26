@@ -26,7 +26,6 @@ class TalkScreen extends StatefulWidget {
 class _TalkScreenState extends State<TalkScreen> with SingleTickerProviderStateMixin {
   late final AnimationController _shake = AnimationController(vsync: this, duration: Motion.shake);
   TalkState _lastState = TalkState.idle;
-  bool _pressed = false;
 
   @override
   void initState() {

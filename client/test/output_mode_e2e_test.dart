@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:unison_voice/app_router.dart';
+import 'package:unison_voice/controller/output_mode.dart';
 import 'package:unison_voice/controller/consent_controller.dart';
 import 'package:unison_voice/controller/locale_controller.dart';
 import 'package:unison_voice/l10n/app_localizations.dart';
@@ -81,7 +82,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     await openSettingsAndPick(tester, 'Nur Anzeige');
-    expect(await store!.setting('output_mode'), 'display');
+    expect(await store!.setting('output_mode'), OutputMode.displayOnly.name);
 
     // Back to home, then into Talk.
     await tester.tap(find.byType(BackButton));

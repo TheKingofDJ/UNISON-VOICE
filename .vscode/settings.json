@@ -4,5 +4,6 @@
     "**/*.log": true,
     "**/*.out": true,
     "docs/tex/*.pdf": true
-  }
+  },
+  "python.terminal.useEnvFile": true
 }

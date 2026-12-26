@@ -7,23 +7,15 @@ import time
 
 import pytest
 
+import sys, pathlib
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from conftest import make_settings
+
 from app.config import Settings
 from app.pipeline.asr import AsrResult, FakeAsr
 from app.pipeline.normalizer import FakeNormalizer, NormalizationResult
 from app.pipeline.tts import FakeTts
 from app.services import build_services
-
-
-def make_settings(**overrides) -> Settings:
-    defaults = dict(
-        asr_backend="fake",
-        normalizer_backend="fake",
-        tts_backend="fake",
-        fake_latency_ms=0,
-        fake_fail_rate=0.0,
-    )
-    defaults.update(overrides)
-    return Settings(**defaults)
 
 
 class TestFakeAsr:

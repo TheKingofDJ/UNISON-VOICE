@@ -56,25 +56,32 @@ void main() {
   });
 
   test('logout clears the token even when offline', () async {
-    final service = _service(_jsonHandler((request) async => throw Exception('offline')));
-    // Seed a token directly.
-    final ok = _service(_jsonHandler((request) async =>
-        http.Response(jsonEncode({'session_token': 'T'}), 200)));
-    await ok.login('pilot01', 'GutesPasswort!23');
+    final service = _service(_jsonHandler((request) async {
+      if (request.url.path.endsWith('/auth/logout')) {
+        throw Exception('offline');
+      }
+      return http.Response(jsonEncode({'session_token': 'T'}), 200);
+    }));
+    await service.login('pilot01', 'GutesPasswort!23');
+    expect(await service.hasSession, isTrue);
+    // The logout POST itself fails (offline) — the local token still goes.
     await service.logout();
     expect(await service.hasSession, isFalse);
   });
 
   test('me returns the username for a live session', () async {
+    final seenHeaders = <String, String>{};
     final service = _service(_jsonHandler((request) async {
-      expect(request.headers['X-Session-Token'], 'TOKEN123');
+      seenHeaders.addAll(request.headers);
+      if (request.url.path.endsWith('/auth/login')) {
+        return http.Response(jsonEncode({'session_token': 'T'}), 200);
+      }
       return http.Response(jsonEncode({'username': 'pilot01', 'role': 'user'}), 200);
     }));
-    final ok = _service(_jsonHandler((request) async =>
-        http.Response(jsonEncode({'session_token': 'TOKEN123'}), 200)));
-    await ok.login('pilot01', 'GutesPasswort!23');
-    // (token sharing covered by the 401 test below via a seeded store)
-    expect(await ok.hasSession, isTrue);
+    await service.login('pilot01', 'GutesPasswort!23');
+    expect(await service.me(), 'pilot01');
+    expect(seenHeaders['X-Session-Token'], 'T',
+        reason: 'the stored session token rides the request');
   });
 
   test('401 on me clears the token (silent offline degradation)', () async {

@@ -1,21 +1,13 @@
 """Tests for the FastAPI app skeleton: /health reports fake backends."""
 import pytest
+
+import sys, pathlib
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from conftest import make_settings
 from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
-
-
-def make_settings(**overrides) -> Settings:
-    defaults = dict(
-        asr_backend="fake",
-        normalizer_backend="fake",
-        tts_backend="fake",
-        fake_latency_ms=0,
-        fake_fail_rate=0.0,
-    )
-    defaults.update(overrides)
-    return Settings(**defaults)
 
 
 def test_health_reports_ok_and_backend_names():

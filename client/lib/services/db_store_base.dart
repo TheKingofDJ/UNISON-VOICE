@@ -80,7 +80,6 @@ abstract class DbStoreBase implements LocalStore {
   Future<void> setSetting(String key, String value) async =>
       db.insert('settings', {'key': key, 'value': value}, conflictAlgorithm: ConflictAlgorithm.replace);
 
-  /// GDPR Art. 17: wipe every table in one command.
   @override
   Future<void> deleteAllData() async {
     await db.delete('glossary');

@@ -6,15 +6,15 @@ from app.main import create_app
 from app.auth.store import AccountsStore
 
 
-def _client():
-    store = AccountsStore(str("/tmp/cors-test.db"))
+def _client(tmp_path):
+    store = AccountsStore(str(tmp_path / "accounts.db"))
     store.init_schema()
     app = create_app(accounts_store=store)
     return TestClient(app, base_url="https://testserver")
 
 
-def test_preflight_allowed_origin_gets_headers():
-    client = _client()
+def test_preflight_allowed_origin_gets_headers(tmp_path):
+    client = _client(tmp_path)
     response = client.options("/auth/login", headers={
         "Origin": "http://localhost:8100",
         "Access-Control-Request-Method": "POST",
@@ -25,8 +25,8 @@ def test_preflight_allowed_origin_gets_headers():
     assert "true" in response.headers["access-control-allow-credentials"]
 
 
-def test_preflight_unknown_origin_gets_no_allow_header():
-    client = _client()
+def test_preflight_unknown_origin_gets_no_allow_header(tmp_path):
+    client = _client(tmp_path)
     response = client.options("/auth/login", headers={
         "Origin": "https://evil.example",
         "Access-Control-Request-Method": "POST",

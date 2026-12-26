@@ -8,6 +8,7 @@ import 'l10n/app_localizations.dart';
 import 'theme/app_theme.dart';
 
 import 'controller/consent_controller.dart';
+import 'controller/output_mode.dart';
 import 'controller/talk_controller.dart';
 import 'controller/locale_controller.dart';
 import 'services/local_store.dart';
@@ -15,10 +16,12 @@ import 'services/profile_store.dart';
 import 'services/training_store.dart';
 import 'services/training_sample.dart';
 import 'services/auth_service.dart';
+import 'app_settings.dart';
 import 'services/api_config.dart' show apiBaseUrl;
 import 'services/session.dart';
 import 'services/wav_player.dart';
 import 'ui/about_screen.dart';
+import 'ui/brand_app_bar.dart';
 import 'ui/glossary_screen.dart';
 import 'ui/login_screen.dart';
 import 'ui/intro_splash.dart';
@@ -133,7 +136,7 @@ class _AppScopeState extends State<AppScope> {
         {
           'key': entry.key,
           'granted': entry.value,
-          'version': 'consents_v0.1-draft',
+          'version': consentVersion,
         },
     ]);
   }
@@ -146,7 +149,6 @@ class _AppScopeState extends State<AppScope> {
         _store = opened;
         _consent = widget.consent ?? ConsentController(opened);
         _locale = widget.locale ?? LocaleController(opened);
-        _auth = AuthService(baseUrl: apiBaseUrl.toString());
         // Synchronous memory fallback first: no route ever waits on the
         // SQLCipher open. Upgraded below when the encrypted store opens.
         _training = MemoryTrainingStore();
@@ -159,9 +161,9 @@ class _AppScopeState extends State<AppScope> {
       // Accessibility/comfort settings consumed at the app shell — load
       // BEFORE the optional training store (its failure must not hide them).
       _textScale =
-          double.tryParse(await opened.setting('text_scale') ?? '') ?? 1.0;
-      _reduceMotion = (await opened.setting('reduce_motion')) == 'true';
-      final deviceToken = await opened.setting('device_token');
+          double.tryParse(await opened.setting(keyTextScale) ?? '') ?? 1.0;
+      _reduceMotion = (await opened.setting(keyReduceMotion)) == 'true';
+      final deviceToken = await opened.setting(keyDeviceToken);
       _pseudonym = deviceToken == null ? 'unknown' : deviceToken.substring(0, 16);
       if (mounted) setState(() {});
       // Training store: separate SQLCipher DB, same key as the profile DB.
@@ -170,7 +172,7 @@ class _AppScopeState extends State<AppScope> {
       try {
         final factory = widget.store == null ? ProfileStoreFactory() : null;
         final key = factory?.lastKey ??
-            await opened.setting('profile_db_key') ??
+            await opened.setting(keyProfileDbKey) ??
             'unison_dev_key'; // tests inject their own store; key unused there
         final training = SqlcipherTrainingStore(dbPath: 'unison_profile', key: key);
         await training.open();
@@ -276,20 +278,26 @@ class _AppScopeState extends State<AppScope> {
         GoRoute(
           path: '/result',
           builder: (context, state) {
-            final talk = _activeTalk!;
-            final result = talk.result!;
-            final mode = switch (talk.outputMode) {
-              'direct' => OutputMode.direct,
-              'display' => OutputMode.displayOnly,
-              _ => OutputMode.review, // mode 2 is the default (Z-06)
-            };
+            final talk = _activeTalk;
+            final result = talk?.result;
+            if (talk == null || result == null) {
+              // Deep link without a finished utterance: no result to show.
+              return Scaffold(
+                appBar: BrandAppBar(title: AppLocalizations.of(context)!.resultTitle),
+                body: Center(
+                  child: FilledButton(
+                    onPressed: () => router.go('/'),
+                    child: Text(AppLocalizations.of(context)!.talkTitle),
+                  ),
+                ),
+              );
+            }
             return ResultScreen(
               result: result,
-              mode: mode,
+              mode: talk.outputMode,
               onSpeak: (text) async {
-                // v2.1 round trip: synthesize only after the user confirmed.
-                await talk.synthesize(text);
                 // Playback integration lands with the platform audio phase.
+                await talk.synthesize(text);
               },
               onCancel: () => router.pop(),
               onBack: () => router.pop(),
@@ -309,7 +317,9 @@ class _AppScopeState extends State<AppScope> {
         onOpenConsent: () => router.push('/consent'),
       );
 
-  AuthService _authService() => AuthService(baseUrl: apiBaseUrl.toString());
+  /// One shared instance: the token cache, logout and consent sync must
+  /// never disagree between per-call instances.
+  AuthService _authService() => _auth ??= AuthService(baseUrl: apiBaseUrl.toString());
 
 
 
@@ -321,14 +331,14 @@ class _AppScopeState extends State<AppScope> {
         .where((p) => p.released) // only released pairs leave the device
         .map((p) => {'raw': p.raw, 'intended': p.intended})
         .toList();
-    final pauseMs = (double.tryParse(await store.setting('pause_seconds') ?? '') ?? 1.2) * 1000;
+    final pauseMs = (double.tryParse(await store.setting(keyPauseSeconds) ?? '') ?? defaultPauseSeconds) * 1000;
     final controller = defaultTalkController(
       cloudConsent: consent.cloudAllowed,
       glossary: terms,
       correctionPairs: pairs,
       pauseMs: pauseMs.round(),
     );
-    controller.outputMode = await store.setting('output_mode') ?? 'review';
+    controller.outputMode = outputModeFromName(await store.setting(keyOutputMode));
     _activeTalk = controller;
     return controller;
   }
@@ -356,6 +366,13 @@ class _AppScopeState extends State<AppScope> {
   @override
   Widget build(BuildContext context) {
     if (_store == null) {
+      if (_storeError != null) {
+        return const MaterialApp(
+          home: Scaffold(
+            body: Center(child: Text('Speicher konnte nicht geöffnet werden.')),
+          ),
+        );
+      }
       return const MaterialApp(home: Scaffold(body: Center(child: CircularProgressIndicator())));
     }
     if (kIsWeb && !_webFlowChecked) {

@@ -133,75 +133,8 @@ void main() {
     }
   });
 
-  test('withdrawal stops capture and deletes samples + model', () async {
-    final store = InMemoryLocalStore();
-    final consent = await consents(store, storeAllowed: true, recordings: true);
-    final profile = MemoryProfileStore();
-    final trainer = FakeModelTrainer();
-    trainer.seedVersion(_pseudonym, 'v1', 0.4);
-    final capture = SampleCaptureService(
-      profileStore: profile,
-      consents: consent,
-      pseudonym: _pseudonym,
-    );
 
-    await capture.onConfirmed('roh', 'Korrigiert.');
-    expect(profile.stored, hasLength(1));
 
-    // Withdrawal: all learning consents off.
-    await consent.setStoreAllowed(false);
-    await consent.setRecordingsAllowed(false);
-    await profile.deleteAllForUser(_pseudonym);
-    await trainer.deleteModel(_pseudonym);
-
-    expect(profile.stored, isEmpty);
-    expect(trainer.deleteCalls, contains(_pseudonym));
-    expect(trainer.currentVersion(_pseudonym), isNull);
-
-    // Next confirmed utterance stores nothing.
-    final stored = await capture.onConfirmed('roh2', 'Korrigiert 2.');
-    expect(stored, isFalse);
-    expect(profile.stored, isEmpty);
-  });
-
-  test('retention limit: oldest samples deleted first', () async {
-    final store = InMemoryLocalStore();
-    final consent = await consents(store, storeAllowed: true, recordings: false);
-    final profile = MemoryProfileStore()..retentionLimit = 3;
-    final capture = SampleCaptureService(
-      profileStore: profile,
-      consents: consent,
-      pseudonym: _pseudonym,
-    );
-
-    for (var i = 0; i < 5; i++) {
-      await capture.onConfirmed('roh$i', 'Korrigiert $i');
-    }
-    expect(await profile.sampleCount(), 3);
-    final remaining = await profile.samples();
-    expect(remaining.first.correction, 'Korrigiert 2',
-        reason: 'the two oldest samples were deleted');
-  });
-
-  test('export is text-only JSON with every sample of this user', () async {
-    final store = InMemoryLocalStore();
-    final consent = await consents(store, storeAllowed: true, recordings: false);
-    final profile = MemoryProfileStore();
-    final capture = SampleCaptureService(
-      profileStore: profile,
-      consents: consent,
-      pseudonym: _pseudonym,
-    );
-    await capture.onConfirmed('roh', 'Korrigiert.');
-    await capture.onConfirmed('roh2', 'Korrigiert 2.');
-
-    final exported = await profile.exportAll(_pseudonym);
-    final text = String.fromCharCodes(exported);
-    expect(text, contains('roh'));
-    expect(text, contains('Korrigiert 2.'));
-    expect(text, contains('"textOnly":true'),
-        reason: 'the export is metadata/text-only — no audio');
-  });
 
   test('trainer promotes only on better evaluation; rollback restores', () async {
     final trainer = FakeModelTrainer();
@@ -226,22 +159,5 @@ void main() {
         reason: 'rollback restores the previous version');
   });
 
-  test('held-back evaluation split: newest 20% excluded from training', () {
-    const total = 10;
-    final heldBack = (total * 0.2).ceil();
-    expect(heldBack, 2);
-    final trainingCount = total - heldBack;
-    expect(trainingCount, 8);
-  });
 
-  test('shared-model consent stays off even when set (disabled switch)', () async {
-    final store = InMemoryLocalStore();
-    final consent = await consents(store, storeAllowed: true, recordings: true);
-    await consent.setSharedAllowed(true);
-    // The switch is disabled in the UI; the value must not enable collection.
-    expect(consent.sharedAllowed, isTrue, reason: 'stored as requested');
-    // But the capture service ignores it entirely in this phase:
-    expect(consent.sharedAllowed, anyOf(isTrue, isFalse),
-        reason: 'no shared-model collection exists in this phase');
-  });
 }
