@@ -55,6 +55,11 @@ class MemoryProfileStore implements PersonalProfileStore {
   Future<void> attachAudioRef(String sampleId, String audioRef) async {
     audio[audioRef] = Uint8List.fromList([1]);
   }
+
+
+
+  @override
+  Future<void> close() async {}
 }
 
 const _pseudonym = 'a1b2c3d4e5f60718';

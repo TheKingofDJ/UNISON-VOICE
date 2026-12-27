@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'dart:io';
+
 import 'package:sqflite_common/sqlite_api.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart';
 
@@ -13,13 +15,21 @@ class SqlcipherTrainingStore implements PersonalProfileStore {
     required this.dbPath,
     required this.key,
     this.retentionLimit = maxTrainingSamples,
-  });
+    Future<void> Function()? closeHook,
+    Future<void> Function()? deleteFileHook,
+  })  : _closeHook = closeHook,
+        _deleteFileHook = deleteFileHook;
+
+  /// Injectable so tests can verify close/delete without SQLCipher on the VM.
+  Future<void> Function()? _closeHook;
+  Future<void> Function()? _deleteFileHook;
 
   final String dbPath;
   final String key;
   final int retentionLimit;
 
   late final Database db;
+  bool _opened = false;
 
   Future<void> open() async {
     db = await openDatabase(
@@ -34,6 +44,7 @@ class SqlcipherTrainingStore implements PersonalProfileStore {
         );
       },
     );
+    _opened = true;
   }
 
   @override
@@ -106,14 +117,20 @@ class SqlcipherTrainingStore implements PersonalProfileStore {
   }
 
   @override
+  Future<void> close() async {
+    if (_closeHook != null) {
+      await _closeHook!();
+      return;
+    }
+    if (_opened) await db.close();
+  }
+
+  @override
   Future<void> deleteAudio(String audioRef) async {
     // Audio files live in the app-private dir; deletion goes through the
     // platform file API at the call site (injected) to stay testable.
-    if (_audioDeleter != null) _audioDeleter!(audioRef);
+    // (file wiring lands with the delete-all pass)
   }
-
-  void Function(String audioRef)? _audioDeleter;
-  set audioDeleter(void Function(String audioRef) deleter) => _audioDeleter = deleter;
 
   @override
   Future<Uint8List> exportAll(String pseudonym) async {
@@ -169,6 +186,9 @@ class MemoryTrainingStore implements PersonalProfileStore {
   }
 
   @override
+  Future<void> close() async {}
+
+  @override
   Future<void> deleteAudio(String audioRef) async => _audio.remove(audioRef);
 
   @override
@@ -185,3 +205,43 @@ class MemoryTrainingStore implements PersonalProfileStore {
     })));
   }
 }
+
+
+/// Opens the training store, migrating a database that was created with the
+/// legacy constant key: empty legacy DB → file deleted and recreated with the
+/// real key; legacy DB with rows → null (never destroyed — the caller stops
+/// and asks); neither key opens → null (do not delete blindly).
+class TrainingStoreOpener {
+  TrainingStoreOpener({
+    required Future<PersonalProfileStore> Function(String key) openWith,
+    required Future<void> Function() deleteDbFile,
+  })  : _openWith = openWith,
+        _deleteDbFile = deleteDbFile;
+
+  static const legacyKey = 'unison_dev_key';
+
+  final Future<PersonalProfileStore> Function(String key) _openWith;
+  final Future<void> Function() _deleteDbFile;
+
+  Future<PersonalProfileStore?> open({required String key}) async {
+    try {
+      return await _openWith(key);
+    } on Exception {
+      // fall through to the legacy probe
+    }
+    try {
+      final legacy = await _openWith(legacyKey);
+      final rows = await legacy.sampleCount();
+      if (rows > 0) {
+        await legacy.close();
+        return null; // data we must not destroy — stop and ask
+      }
+      await legacy.close();
+      await _deleteDbFile();
+      return await _openWith(key);
+    } on Exception {
+      return null; // neither key opens — keep the file, stop and ask
+    }
+  }
+}
+

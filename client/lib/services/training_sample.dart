@@ -48,9 +48,11 @@ abstract interface class PersonalProfileStore {
   Future<int> sampleCount();
   Future<void> deleteSample(String id);
   Future<void> deleteAllForUser(String pseudonym);
+
   Future<Uint8List> exportAll(String pseudonym); // JSON bytes, text-only
   Future<void> deleteAudio(String audioRef);
   Future<void> attachAudioRef(String sampleId, String audioRef);
+  Future<void> close();
 }
 
 /// Retention limit per user (oldest deleted first).

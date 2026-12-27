@@ -13,6 +13,7 @@ import 'controller/talk_controller.dart';
 import 'controller/locale_controller.dart';
 import 'services/local_store.dart';
 import 'services/profile_store.dart';
+import 'package:sqflite_sqlcipher/sqflite.dart' show deleteDatabase;
 import 'services/training_store.dart';
 import 'services/training_sample.dart';
 import 'services/auth_service.dart';
@@ -55,6 +56,7 @@ class _AppScopeState extends State<AppScope> {
   Object? _storeError;
   AuthService? _auth;
   PersonalProfileStore? _training;
+  ProfileStoreFactory? _profileFactory;
   String _pseudonym = 'unknown';
   bool onboardingDone = false;
   double _textScale = 1.0;
@@ -143,7 +145,8 @@ class _AppScopeState extends State<AppScope> {
 
   Future<void> _initStore() async {
     try {
-      final opened = widget.store ?? await ProfileStoreFactory().open();
+      _profileFactory = widget.store == null ? ProfileStoreFactory() : null;
+      final opened = widget.store ?? await _profileFactory!.open();
       if (!mounted) return;
       setState(() {
         _store = opened;
@@ -167,19 +170,30 @@ class _AppScopeState extends State<AppScope> {
       _pseudonym = deviceToken == null ? 'unknown' : deviceToken.substring(0, 16);
       if (mounted) setState(() {});
       // Training store: separate SQLCipher DB, same key as the profile DB.
-      // Falls back to the in-memory store when SQLCipher cannot open
-      // (tests, web, missing native libs) — nothing persists then.
-      try {
-        final factory = widget.store == null ? ProfileStoreFactory() : null;
-        final key = factory?.lastKey ??
-            await opened.setting(keyProfileDbKey) ??
-            'unison_dev_key'; // tests inject their own store; key unused there
-        final training = SqlcipherTrainingStore(dbPath: 'unison_profile', key: key);
-        await training.open();
-        _training = training;
-      } on Exception {
-        _training = MemoryTrainingStore();
+      // The key comes from the factory instance that opened the profile
+      // store — never a constant. Falls back to the in-memory store when
+      // SQLCipher cannot open (tests, web, missing native libs) or when a
+      // legacy database must not be destroyed (opener returns null).
+      PersonalProfileStore? training;
+      final trainingKey = _profileFactory?.lastKey;
+      if (trainingKey != null) {
+        final opener = TrainingStoreOpener(
+          openWith: (key) async {
+            final store = SqlcipherTrainingStore(dbPath: 'unison_profile', key: key);
+            await store.open();
+            return store;
+          },
+          deleteDbFile: () => deleteDatabase('unison_profile_training.db'),
+        );
+        training = await opener.open(key: trainingKey);
+        if (training == null) {
+          // Existing DB with rows under an unknown key — never destroyed.
+          // ignore: avoid_print
+          print('Unison: training database locked (unknown key); '
+              'using the memory store for this session.');
+        }
       }
+      _training = training ?? MemoryTrainingStore();
     } catch (e) {
       if (mounted) setState(() => _storeError = e);
     }
