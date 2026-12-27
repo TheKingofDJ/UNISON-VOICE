@@ -114,9 +114,12 @@ jobs:
               sys.exit(1)
           # client: pubspec.lock must be in sync with pubspec.yaml
           pubspec = pathlib.Path('client/pubspec.yaml').read_text()
-          subprocess.run(
+          pub = subprocess.run(
               ['dart', 'pub', 'get', '--offline', '--directory', 'client'],
-              check=False, capture_output=True)
+              capture_output=True, text=True)
+          if pub.returncode != 0:
+              print(pub.stderr)
+              sys.exit(1)
           changed = subprocess.run(['git', 'diff', '--exit-code', '--',
                                     'client/pubspec.lock'], capture_output=True)
           if changed.returncode != 0:

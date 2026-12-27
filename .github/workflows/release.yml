@@ -13,7 +13,15 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      REF_NAME: ${{ github.ref_name }}
     steps:
+      - name: Validate the tag name
+        run: |
+          if [[ ! "$REF_NAME" =~ ^v[0-9A-Za-z.-]+$ ]]; then
+            echo "refusing unexpected tag name: $REF_NAME" >&2
+            exit 1
+          fi
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
         with:
@@ -39,17 +47,17 @@ jobs:
         working-directory: client
         run: |
           python selfhost_canvasakit.py
-          cd build/web && zip -qr ../../unison-voice-web-${{ github.ref_name }}.zip . && cd ../..
+          cd build/web && zip -qr "../../unison-voice-web-${REF_NAME}.zip" . && cd ../..
       - name: Build the server image
         working-directory: server
-        run: docker build -t unison-voice-api:${{ github.ref_name }} .
+        run: docker build -t "unison-voice-api:${REF_NAME}" .
       - name: Save the server image
         working-directory: server
-        run: docker save unison-voice-api:${{ github.ref_name }} -o unison-voice-api-${{ github.ref_name }}.tar
+        run: docker save "unison-voice-api:${REF_NAME}" -o "unison-voice-api-${REF_NAME}.tar"
       - name: Create the GitHub release
-        uses: softprops/action-gh-release@v2 # TODO pin to a verified commit SHA before the first release tag
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2 (resolved 2026-12-27)
         with:
           files: |
-            client/unison-voice-web-*.zip
-            server/unison-voice-api-*.tar
+            client/unison-voice-web-${{ github.ref_name }}.zip
+            server/unison-voice-api-${{ github.ref_name }}.tar
           generate_release_notes: true
