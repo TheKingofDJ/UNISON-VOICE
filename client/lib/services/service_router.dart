@@ -83,9 +83,17 @@ class ServiceRouter implements ServiceRouterProtocol {
   @override
   Future<void> startSession({required bool cloudConsent}) async {
     final online = cloudConsent && await _connectivity.isOnline();
-    final selected = online ? _cloud : _offline;
+    var selected = online ? _cloud : _offline;
+    try {
+      await selected.start(_configFor(selected));
+    } on Exception {
+      // The cloud engine refused the session (server down): fall back to
+      // offline for this session instead of failing the start.
+      if (!identical(selected, _cloud)) rethrow;
+      selected = _offline;
+      await selected.start(_configFor(selected));
+    }
     _active = selected;
-    await selected.start(_configFor(selected));
   }
 
   SessionConfig _configFor(SpeechTranslationService service) => SessionConfig(
