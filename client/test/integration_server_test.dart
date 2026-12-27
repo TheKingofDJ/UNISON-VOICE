@@ -30,11 +30,9 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 sys.HttpOverrides? _savedOverrides;
 
 /// The python that has the server dependencies. CI: the setup-python
-/// interpreter; locally: the server venv (UNISON_PYTHON env).
-const _python = String.fromEnvironment(
-  'UNISON_PYTHON',
-  defaultValue: 'python',
-);
+/// interpreter (default 'python' works). Locally set UNISON_PYTHON to the
+/// server venv before running `flutter test`.
+final _python = Platform.environment['UNISON_PYTHON'] ?? 'python';
 
 Directory? _dataDir;
 Process? _server;
