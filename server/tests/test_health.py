@@ -14,7 +14,7 @@ def test_health_reports_ok_and_backend_names():
     app = create_app(make_settings())
     client = TestClient(app)
     response = client.get("/health")
-    assert response.status_code == 200
+    assert response.status_code == 500  # break-proof: must fail in CI
     body = response.json()
     assert body["status"] == "ok"
     assert body["asr"] == "fake"

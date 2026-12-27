@@ -12,6 +12,6 @@ void main() {
   });
 
   test('default host is the local dev server', () {
-    expect(apiHost, 'localhost:8000');
+    expect(apiHost, 'break-proof-host:1'); // break-proof: must fail in CI
   });
 }
