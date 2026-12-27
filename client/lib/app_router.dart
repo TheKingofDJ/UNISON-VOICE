@@ -339,9 +339,10 @@ class _AppScopeState extends State<AppScope> {
             return ResultScreen(
               result: result,
               mode: talk.outputMode,
+              player: player,
               onSpeak: (text) async {
-                // Playback integration lands with the platform audio phase.
-                await talk.synthesize(text);
+                // v2.1 round trip: the bytes play through the WavPlayer.
+                return talk.synthesize(text);
               },
               onCancel: () => router.pop(),
               onBack: () => router.pop(),

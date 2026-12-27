@@ -14,6 +14,7 @@ import 'package:unison_voice/app_router.dart';
 import 'package:unison_voice/services/local_store.dart';
 import 'package:unison_voice/services/service_router.dart';
 import 'package:unison_voice/services/speech_translation_service.dart';
+import 'package:unison_voice/services/wav_player.dart';
 import 'package:unison_voice/services/service_router_protocol.dart';
 import 'package:unison_voice/ui/brand_app_bar.dart';
 import 'package:unison_voice/ui/result_screen.dart';
@@ -83,6 +84,7 @@ void main() {
           raw: 'r', normalized: 'R.', candidates: ['R.'], confidence: 0.9,
         ),
         mode: OutputMode.review,
+      player: RecordingWavPlayer(),
         onSpeak: (_) async {},
         onCancel: () {},
         onBack: () {},

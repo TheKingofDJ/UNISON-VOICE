@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
 import '../controller/output_mode.dart';
+import '../services/wav_player.dart';
 import '../l10n/app_localizations.dart';
 import '../services/speech_translation_service.dart';
 import '../theme/app_theme.dart';
@@ -24,12 +26,18 @@ class ResultScreen extends StatefulWidget {
     required this.onSpeak,
     required this.onCancel,
     required this.onBack,
+    required this.player,
     super.key,
   });
 
   final TranscriptResult result;
   final OutputMode mode;
-  final Future<void> Function(String text) onSpeak;
+  /// Returns the WAV bytes to play, or null when the platform voice spoke
+  /// directly (no bytes come back).
+  final Future<Uint8List?> Function(String text) onSpeak;
+
+  /// Plays the returned WAV bytes; Stop/Cancel stop it (Z-20).
+  final WavPlayer player;
   final VoidCallback onCancel;
   final VoidCallback onBack;
 
@@ -55,8 +63,12 @@ class _ResultScreenState extends State<ResultScreen> {
     final result = widget.result;
     final text = candidateIndex == 0 ? result.normalized : result.candidates[candidateIndex];
     setState(() => _speaking = true);
-    await widget.onSpeak(text);
-    if (mounted) setState(() => _speaking = false);
+    try {
+      final wav = await widget.onSpeak(text);
+      if (wav != null) await widget.player.playWav(wav);
+    } finally {
+      if (mounted) setState(() => _speaking = false);
+    }
   }
 
   @override
@@ -127,7 +139,10 @@ class _ResultScreenState extends State<ResultScreen> {
                       style: const TextStyle(fontSize: 17),
                     ),
                     onPressed: _speaking
-                        ? widget.onCancel // Stop while speaking (Z-20)
+                        ? () {
+                            widget.player.stop(); // stop the WAV at once
+                            widget.onCancel(); // Stop while speaking (Z-20)
+                          }
                         : () => _speak(_selectedCandidate),
                   ),
                 ),
@@ -139,7 +154,10 @@ class _ResultScreenState extends State<ResultScreen> {
                       side: const BorderSide(color: Brand.nachtblau, width: 2),
                     ),
                     child: Text(l10n.cancel, style: const TextStyle(fontSize: 17)),
-                    onPressed: widget.onCancel,
+                    onPressed: () {
+                      widget.player.stop(); // Cancel stops playback too
+                      widget.onCancel();
+                    },
                   ),
                 ),
               ],
