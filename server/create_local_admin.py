@@ -21,7 +21,10 @@ from app.auth.store import AccountsStore  # noqa: E402
 def main(db_path: Path | None = None, reset_totp: bool = False) -> str:
     """Returns the generated admin password (tests assert /auth/totp with it)."""
     if db_path is None:
-        db_path = Path(__file__).resolve().parent / "data" / "accounts.db"
+        import os
+        base = os.environ.get("UNISON_DATA_DIR") \
+            or Path(__file__).resolve().parent / "data"
+        db_path = Path(base) / "accounts.db"
     db_path.parent.mkdir(parents=True, exist_ok=True)
     store = AccountsStore(str(db_path))
     store.init_schema()

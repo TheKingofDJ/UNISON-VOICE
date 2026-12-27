@@ -1,18 +1,14 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:unison_voice/app_router.dart';
-import 'package:unison_voice/l10n/app_localizations.dart';
-import 'package:unison_voice/services/connectivity.dart';
 import 'package:unison_voice/services/local_store.dart' show InMemoryLocalStore;
 import 'package:unison_voice/services/offline_service.dart';
 import 'package:unison_voice/services/phrase_matcher.dart';
 import 'package:unison_voice/services/service_router.dart';
 import 'package:unison_voice/services/speech_translation_service.dart';
-import 'package:unison_voice/services/system_voice_tts.dart';
 
 class _SilentTts implements SpeechOutput {
   @override
@@ -94,7 +90,6 @@ void main() {
     await tester.pumpWidget(AppScope(store: store));
     await tester.pumpAndSettle();
 
-    final scaffolds = find.byType(Scaffold);
     // The app Scaffold under the splash (the splash keeps brand styling).
     final appScaffold = find.ancestor(
         of: find.text('Willkommen bei Unison Voice'),

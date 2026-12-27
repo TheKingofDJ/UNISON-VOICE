@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:unison_voice/l10n/app_localizations.dart';
 
 import 'package:unison_voice/controller/output_mode.dart';
-import 'package:unison_voice/controller/consent_controller.dart';
 import 'package:unison_voice/controller/locale_controller.dart';
 import 'package:unison_voice/controller/talk_controller.dart';
 import 'package:unison_voice/app_router.dart';
@@ -88,7 +87,8 @@ void main() {
         ),
         mode: OutputMode.review,
       player: RecordingWavPlayer(),
-        onSpeak: (_) async {},
+        onSpeak: (_) async {return null;
+      },
         onCancel: () {},
         onBack: () {},
       );

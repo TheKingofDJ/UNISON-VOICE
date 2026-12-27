@@ -1,10 +1,8 @@
 import 'dart:math';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'device_identity.dart';
-import 'ffi_store.dart';
 import '../app_settings.dart';
 import 'local_store.dart';
 import 'sqlcipher_store.dart';

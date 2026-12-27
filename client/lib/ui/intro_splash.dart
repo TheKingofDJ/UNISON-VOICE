@@ -64,7 +64,7 @@ class _IntroSplashState extends State<IntroSplash> {
       controller.addListener(_onVideoUpdate);
       // Hard fallback: whatever happens, the app proceeds after 8 s.
       _timeout = Timer(const Duration(seconds: 8), () => _revealNow());
-    } on Object catch (e) {
+    } on Object {
       _finishAfter(Duration.zero); // never block startup or offline mode
     }
   }

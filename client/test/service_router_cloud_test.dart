@@ -3,11 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:unison_voice/services/offline_service.dart';
-import 'package:unison_voice/services/phrase_matcher.dart';
 import 'package:unison_voice/services/service_router.dart';
 import 'package:unison_voice/services/speech_translation_service.dart';
-import 'package:unison_voice/services/system_voice_tts.dart';
 import 'package:unison_voice/services/cloud_service.dart';
 
 class _CloudSpy implements SpeechTranslationService {
@@ -78,10 +75,7 @@ class _OfflineSpy implements SpeechTranslationService {
   Future<void> close() async {}
 }
 
-class _Online implements ConnectivityProbe {
-  @override
-  Future<bool> isOnline() async => true;
-}
+
 
 ServiceRouter _router(_CloudSpy cloud, _OfflineSpy offline) => ServiceRouter(
       cloud: cloud,
@@ -90,6 +84,11 @@ ServiceRouter _router(_CloudSpy cloud, _OfflineSpy offline) => ServiceRouter(
       ackTimeout: const Duration(seconds: 10),
       deviceToken: 'a' * 64,
     );
+
+class _Online implements ConnectivityProbe {
+  @override
+  Future<bool> isOnline() async => true;
+}
 
 void main() {
   test('frames are forwarded to the cloud DURING recording, not only after',

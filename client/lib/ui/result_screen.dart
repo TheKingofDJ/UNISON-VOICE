@@ -7,7 +7,6 @@ import '../controller/output_mode.dart';
 import '../services/wav_player.dart';
 import '../l10n/app_localizations.dart';
 import '../services/speech_translation_service.dart';
-import '../theme/app_theme.dart';
 import '../theme/brand.dart';
 import '../theme/motion.dart';
 import 'brand_app_bar.dart';

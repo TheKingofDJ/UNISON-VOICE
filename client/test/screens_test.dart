@@ -143,6 +143,7 @@ void main() {
       onSpeak: (_) async {
         speakCalls++;
         await playback.future;
+      return null;
       },
       onCancel: () {},
       onBack: () {},

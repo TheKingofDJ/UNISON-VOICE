@@ -54,6 +54,7 @@ void main() {
         speakCalls++;
         await player.playWav(wav);
         await playback.future;
+      return null;
       },
       onCancel: () async {
         await player.stop();
@@ -90,6 +91,7 @@ void main() {
       onSpeak: (_) async {
         speakCalls++;
         await player.playWav(wav);
+      return null;
       },
       onCancel: () async {},
       onBack: () {},
