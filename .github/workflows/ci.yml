@@ -1,0 +1,154 @@
+# CI for Unison Voice: server, client, integration, docker, hygiene.
+# Read-only permissions, no repository secrets, actions pinned to SHAs.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install from the lock file
+        run: pip install -r server/requirements.lock.txt
+      - name: pytest
+        working-directory: server
+        run: python -m pytest tests -q
+
+  client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: subosito/flutter-action@278818208f5378f0b7b6b9f35d6213b5815d7d59 # v2.18.0
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+          cache: true
+      - name: pub get
+        working-directory: client
+        run: flutter pub get
+      - name: analyze (fails on errors and warnings)
+        working-directory: client
+        run: flutter analyze --fatal-warnings
+      - name: test
+        working-directory: client
+        run: flutter test --reporter compact
+      - name: web build
+        working-directory: client
+        run: flutter build web --release
+
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install server deps (the suite spawns this interpreter)
+        run: pip install -r server/requirements.lock.txt
+      - uses: subosito/flutter-action@278818208f5378f0b7b6b9f35d6213b5815d7d59 # v2.18.0
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+          cache: true
+      - name: pub get
+        working-directory: client
+        run: flutter pub get
+      - name: integration tests (the suite starts its own server)
+        working-directory: client
+        run: flutter test test/integration_server_test.dart
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Build the image
+        working-directory: server
+        run: docker build -t unison-voice-api:ci .
+      - name: Start and check /health
+        run: |
+          docker run -d --name api -p 8000:8000 unison-voice-api:ci
+          for i in $(seq 1 20); do
+            if curl -sf http://localhost:8000/health; then exit 0; fi
+            sleep 2
+          done
+          echo "health check did not come up" >&2
+          exit 1
+      - name: Stop
+        if: always()
+        run: docker rm -f api
+
+  hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: '3.12'
+      - name: Lock files are up to date
+        run: |
+          python - <<'PY'
+          import pathlib, subprocess, sys
+          # server: requirements.lock.txt must match requirements.txt's deps
+          req = pathlib.Path('server/requirements.txt').read_text()
+          lock = pathlib.Path('server/requirements.lock.txt').read_text()
+          missing = [line for line in req.splitlines()
+                     if line.strip() and not line.startswith('#')
+                     and line.split('>')[0].split('=')[0].split('<')[0].strip()
+                     not in lock]
+          if missing:
+              print('requirements.lock.txt is missing:', missing)
+              sys.exit(1)
+          # client: pubspec.lock must be in sync with pubspec.yaml
+          pubspec = pathlib.Path('client/pubspec.yaml').read_text()
+          subprocess.run(
+              ['dart', 'pub', 'get', '--offline', '--directory', 'client'],
+              check=False, capture_output=True)
+          changed = subprocess.run(['git', 'diff', '--exit-code', '--',
+                                    'client/pubspec.lock'], capture_output=True)
+          if changed.returncode != 0:
+              print('client/pubspec.lock is out of date — run flutter pub get and commit')
+              sys.exit(1)
+          PY
+      - name: Scan for committed secrets
+        run: |
+          python - <<'PY'
+          import pathlib, re, sys
+          patterns = [
+              (r'(?i)(api[_-]?key|secret|password|passwd|token)\s*[:=]\s*["\'][A-Za-z0-9/_+-]{16,}["\']', 'hardcoded credential'),
+              (r'-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----', 'private key'),
+              (r'ghp_[A-Za-z0-9]{36}', 'GitHub token'),
+              (r'AKIA[0-9A-Z]{16}', 'AWS access key'),
+          ]
+          skip = re.compile(r'(\.lock$|pubspec\.lock$|\.g\.dart$|test/|tests/|\.md$)')
+          hits = []
+          for path in pathlib.Path('.').rglob('*'):
+              if not path.is_file() or skip.search(str(path)):
+                  continue
+              if any(part in {'node_modules', '.git', 'build'} for part in path.parts):
+                  continue
+              try:
+                  text = path.read_text(errors='ignore')
+              except OSError:
+                  continue
+              for pattern, label in patterns:
+                  if re.search(pattern, text):
+                      hits.append(f'{path}: {label}')
+          if hits:
+              print('\n'.join(hits))
+              sys.exit(1)
+          print('no committed secrets found')
+          PY
