@@ -290,6 +290,57 @@ void main() {
       }
     });
 
+    test('full utterance through ServiceRouter: frames during recording, '
+        'cloud result, second utterance works', () async {
+      final router = ServiceRouter(
+        cloud: CloudSpeechTranslationService(
+          socket: WebSocketConnection(),
+          serverUri: () => Uri.parse('ws://127.0.0.1:$_port/ws/translate'),
+        ),
+        offline: OfflineSpeechTranslationService(
+          matcher: PhraseMatcher(
+            phrases: const ['Zwei Brötchen bitte'],
+            vocabulary: const ['Brötchen'],
+          ),
+          tts: _SilentTts(),
+        ),
+        connectivity: _AlwaysOnline(),
+        ackTimeout: const Duration(seconds: 10),
+        deviceToken: 'e' * 64,
+      );
+      await router.startSession(cloudConsent: true);
+
+      // Frames DURING recording, before utterance_end.
+      for (var i = 0; i < 4; i++) {
+        router.recordFrame(
+            Uint8List.fromList(List.generate(3200, (b) => b % 256)));
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+      }
+      expect(router.shadowBufferLength, 4);
+
+      final first = await router.completeUtterance(cloudConsent: true)
+          .timeout(const Duration(seconds: 15));
+      expect(first.source, UtteranceSource.cloud,
+          reason: 'the real server answered the cloud engine');
+      expect(first.result.normalized, isNotEmpty);
+
+      // A second utterance on the same router: no leaked state.
+      router.recordFrame(
+          Uint8List.fromList(List.generate(3200, (b) => b % 256)));
+      final second = await router.completeUtterance(cloudConsent: true)
+          .timeout(const Duration(seconds: 15));
+      expect(second.source, UtteranceSource.cloud);
+      expect(second.result.normalized, isNotEmpty);
+
+      // Synthesis of the confirmed text through the same router.
+      final wav = await router.synthesize(second.result.normalized)
+          .timeout(const Duration(seconds: 15));
+      expect(wav, isNotNull);
+      expect(wav!.sublist(0, 4), 'RIFF'.codeUnits);
+
+      await router.close();
+    }, timeout: const Timeout(Duration(seconds: 60)));
+
     test('offline fallback with the server down', () async {
       // A router pointed at a dead port: the offline engine must answer.
       final offline = OfflineSpeechTranslationService(
