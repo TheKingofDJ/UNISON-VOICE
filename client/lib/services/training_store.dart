@@ -117,6 +117,25 @@ class SqlcipherTrainingStore implements PersonalProfileStore {
   }
 
   @override
+  Future<void> deleteAll() async {
+    if (_opened) {
+      final refs = await db.query('training_samples', columns: ['audio_ref']);
+      await db.delete('training_samples');
+      for (final row in refs) {
+        final ref = row['audio_ref'] as String?;
+        if (ref != null) await deleteAudio(ref);
+      }
+    }
+    await close();
+    final deleteFile = _deleteFileHook;
+    if (deleteFile != null) {
+      await deleteFile();
+    } else {
+      await deleteDatabase('${dbPath}_training.db');
+    }
+  }
+
+  @override
   Future<void> close() async {
     if (_closeHook != null) {
       await _closeHook!();
@@ -129,8 +148,11 @@ class SqlcipherTrainingStore implements PersonalProfileStore {
   Future<void> deleteAudio(String audioRef) async {
     // Audio files live in the app-private dir; deletion goes through the
     // platform file API at the call site (injected) to stay testable.
-    // (file wiring lands with the delete-all pass)
+    if (_audioDeleter != null) _audioDeleter!(audioRef);
   }
+
+  void Function(String audioRef)? _audioDeleter;
+  set audioDeleter(void Function(String audioRef) deleter) => _audioDeleter = deleter;
 
   @override
   Future<Uint8List> exportAll(String pseudonym) async {
@@ -156,6 +178,9 @@ class MemoryTrainingStore implements PersonalProfileStore {
   final int retentionLimit;
 
   MemoryTrainingStore({this.retentionLimit = maxTrainingSamples});
+
+  void Function(String audioRef)? _audioDeleter;
+  set audioDeleter(void Function(String audioRef) deleter) => _audioDeleter = deleter;
 
   @override
   Future<void> addSample(TrainingSample sample) async {
@@ -186,10 +211,23 @@ class MemoryTrainingStore implements PersonalProfileStore {
   }
 
   @override
+  Future<void> deleteAll() async {
+    final refs = _samples.map((s) => s.audioRef).whereType<String>().toList();
+    _samples.clear();
+    _audio.clear();
+    for (final ref in refs) {
+      await deleteAudio(ref);
+    }
+  }
+
+  @override
   Future<void> close() async {}
 
   @override
-  Future<void> deleteAudio(String audioRef) async => _audio.remove(audioRef);
+  Future<void> deleteAudio(String audioRef) async {
+    _audio.remove(audioRef);
+    _audioDeleter?.call(audioRef);
+  }
 
   @override
   Future<void> attachAudioRef(String sampleId, String audioRef) async =>

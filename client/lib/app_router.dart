@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -13,7 +14,8 @@ import 'controller/talk_controller.dart';
 import 'controller/locale_controller.dart';
 import 'services/local_store.dart';
 import 'services/profile_store.dart';
-import 'package:sqflite_sqlcipher/sqflite.dart' show deleteDatabase;
+import 'package:sqflite_sqlcipher/sqflite.dart'
+        show deleteDatabase, getDatabasesPath;
 import 'services/training_store.dart';
 import 'services/training_sample.dart';
 import 'services/auth_service.dart';
@@ -129,6 +131,12 @@ class _AppScopeState extends State<AppScope> {
     }
   }
 
+  /// After a full local wipe: rebuild the stores so the app stays usable
+  /// without a restart (fresh key, fresh encrypted files).
+  void _onDataWiped() {
+    unawaited(_initStore());
+  }
+
   /// Pushes consent changes to the account (signed-in users only).
   Future<void> _persistConsents(Map<String, bool> grants) async {
     if (await _authService().me() == null) return;
@@ -194,6 +202,17 @@ class _AppScopeState extends State<AppScope> {
         }
       }
       _training = training ?? MemoryTrainingStore();
+      // Audio deletion must hit real files: audioRef names a file in the
+      // app's databases directory (where the capture phase will write it).
+      try {
+        final audioDir = await getDatabasesPath();
+        _training!.audioDeleter = (ref) async {
+          final file = File('$audioDir${Platform.pathSeparator}$ref');
+          if (await file.exists()) await file.delete();
+        };
+      } on Exception {
+        // no databases dir (tests): audio deletion stays a no-op there
+      }
     } catch (e) {
       if (mounted) setState(() => _storeError = e);
     }
@@ -286,7 +305,8 @@ class _AppScopeState extends State<AppScope> {
               authService: _authService(),
               profileStore: _training!,
               pseudonym: _pseudonym,
-              onAccountChanged: _syncConsentsFromServer),
+              onAccountChanged: _syncConsentsFromServer,
+              onDataWiped: _onDataWiped),
         ),
         GoRoute(path: '/talk', builder: (context, state) => _talk()),
         GoRoute(

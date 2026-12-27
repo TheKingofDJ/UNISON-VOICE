@@ -33,6 +33,7 @@ class SettingsScreen extends StatefulWidget {
     required this.profileStore,
     required this.pseudonym,
     this.onAccountChanged,
+    this.onDataWiped,
     super.key,
   });
 
@@ -45,6 +46,9 @@ class SettingsScreen extends StatefulWidget {
 
   /// Called after a login/logout so the shell can re-sync consent state.
   final VoidCallback? onAccountChanged;
+
+  /// Called after a full local wipe so the shell can rebuild its stores.
+  final VoidCallback? onDataWiped;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -291,8 +295,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 16),
             _DeleteAllCard(onConfirmed: () async {
+              await widget.profileStore.deleteAll(); // all pseudonyms + audio
               await widget.store.deleteAllData();
-              await widget.consent.withdrawAll();
               if (mounted) setState(() {});
             }),
           ],
@@ -356,8 +360,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     // Server confirmed: wipe everything local — profile store, training
     // samples, stored DB key, consents.
+    await widget.profileStore.deleteAll();
     await widget.store.deleteAllData();
-    await widget.profileStore.deleteAllForUser(widget.pseudonym);
     final keyStore = SecureKeyValueStore();
     await keyStore.delete(keyProfileDbKey);
     await keyStore.delete('account_session_token');

@@ -49,10 +49,18 @@ abstract interface class PersonalProfileStore {
   Future<void> deleteSample(String id);
   Future<void> deleteAllForUser(String pseudonym);
 
+  /// GDPR Art. 17: every pseudonym, audio included; the encrypted store also
+  /// closes and deletes its database file.
+  Future<void> deleteAll();
+
   Future<Uint8List> exportAll(String pseudonym); // JSON bytes, text-only
   Future<void> deleteAudio(String audioRef);
   Future<void> attachAudioRef(String sampleId, String audioRef);
   Future<void> close();
+
+  /// Real file deletion for audio; injected by the app shell so the store
+  /// stays testable. Never a silent no-op in production.
+  set audioDeleter(void Function(String audioRef) deleter);
 }
 
 /// Retention limit per user (oldest deleted first).

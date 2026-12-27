@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:unison_voice/services/device_identity.dart';
 import 'package:unison_voice/services/profile_store.dart';
@@ -89,6 +91,36 @@ void _keyTests() {
     });
   });
 
+  group('deleteAll (item 3)', () {
+    test('MemoryTrainingStore: every pseudonym, audio included', () async {
+      final store = MemoryTrainingStore();
+      final audioDeletions = <String>[];
+      store.audioDeleter = (ref) => audioDeletions.add(ref);
+      await store.addSample(_sample('p1', audioRef: 'a1'));
+      await store.addSample(_sample('p2', audioRef: 'a2'));
+      await store.attachAudioRef('s-p1', 'a1');
+
+      await store.deleteAll();
+
+      expect(await store.sampleCount(), 0);
+      expect(audioDeletions, containsAll(['a1', 'a2']));
+    });
+
+    test('SqlcipherTrainingStore.deleteAll closes and deletes the DB file',
+        () async {
+      var closed = false;
+      var deleted = false;
+      final store = SqlcipherTrainingStore(
+        dbPath: 'x',
+        key: 'k',
+        closeHook: () async => closed = true,
+        deleteFileHook: () async => deleted = true,
+      );
+      await store.deleteAll();
+      expect(closed, isTrue);
+      expect(deleted, isTrue);
+    });
+  });
 }
 
 TrainingSample _sample(String pseudonym, {String? audioRef}) => TrainingSample(
@@ -117,6 +149,9 @@ class _FakeTrainingStore implements PersonalProfileStore {
 
   @override
   Future<void> deleteAllForUser(String pseudonym) async {}
+
+  @override
+  set audioDeleter(void Function(String audioRef) deleter) {}
 
   @override
   Future<void> deleteAll() async {}

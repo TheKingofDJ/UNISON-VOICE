@@ -56,7 +56,18 @@ class MemoryProfileStore implements PersonalProfileStore {
     audio[audioRef] = Uint8List.fromList([1]);
   }
 
+  @override
+  set audioDeleter(void Function(String audioRef) deleter) {}
 
+  @override
+  Future<void> deleteAll() async {
+    final refs = stored.map((s) => s.audioRef).whereType<String>().toList();
+    stored.clear();
+    audio.clear();
+    for (final ref in refs) {
+      await deleteAudio(ref);
+    }
+  }
 
   @override
   Future<void> close() async {}
