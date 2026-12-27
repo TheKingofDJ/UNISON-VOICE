@@ -149,7 +149,7 @@ jobs:
           for path in pathlib.Path('.').rglob('*'):
               if not path.is_file() or skip.search(str(path)):
                   continue
-              if any(part in {'node_modules', '.git', 'build', '.venv', '.claude'} for part in path.parts):
+              if any(part in {'node_modules', '.git', 'build'} for part in path.parts):
                   continue
               try:
                   text = path.read_text(errors='ignore')
