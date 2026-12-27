@@ -101,14 +101,22 @@ jobs:
       - name: Lock files are up to date
         run: |
           python - <<'PY'
-          import pathlib, subprocess, sys
-          # server: requirements.lock.txt must match requirements.txt's deps
+          import pathlib, re, subprocess, sys
+          # server: every requirement must appear in the lock by exact name
           req = pathlib.Path('server/requirements.txt').read_text()
           lock = pathlib.Path('server/requirements.lock.txt').read_text()
-          missing = [line for line in req.splitlines()
-                     if line.strip() and not line.startswith('#')
-                     and line.split('>')[0].split('=')[0].split('<')[0].strip()
-                     not in lock]
+          locked = {l.split('==')[0].strip().lower()
+                    for l in lock.splitlines() if '==' in l}
+          names = []
+          for line in req.splitlines():
+              line = line.strip()
+              if not line or line.startswith('#'):
+                  continue
+              name = re.split(r'[<>=~![]', line, maxsplit=1)[0]
+              name = name.split('[')[0].strip().lower()
+              if name:
+                  names.append(name)
+          missing = [n for n in names if n not in locked]
           if missing:
               print('requirements.lock.txt is missing:', missing)
               sys.exit(1)
