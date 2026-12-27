@@ -54,12 +54,18 @@ class _StubRouter implements ServiceRouterProtocol {
   int get shadowBufferLength => 0;
 
   @override
+  Future<void> stopPlayback() async {}
+
+  @override
   Future<void> close() async {}
 }
 
 class _StubService implements SpeechTranslationService {
   @override
   void addFrame(Uint8List pcm) {}
+
+  @override
+  Future<void> stopPlayback() async {}
 
   @override
   Future<void> close() async {}

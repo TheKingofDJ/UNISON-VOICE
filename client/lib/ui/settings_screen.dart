@@ -7,6 +7,7 @@ import '../controller/locale_controller.dart';
 import '../l10n/app_localizations.dart';
 import '../services/auth_service.dart';
 import '../services/local_store.dart';
+import '../services/training_store.dart' show deleteTrainingArtifacts;
 import '../services/training_sample.dart';
 import '../services/device_identity.dart';
 import 'login_screen.dart';
@@ -33,6 +34,8 @@ class SettingsScreen extends StatefulWidget {
     required this.profileStore,
     required this.pseudonym,
     this.onAccountChanged,
+    this.onDataWiped,
+    this.wipeTrainingFiles,
     super.key,
   });
 
@@ -45,6 +48,14 @@ class SettingsScreen extends StatefulWidget {
 
   /// Called after a login/logout so the shell can re-sync consent state.
   final VoidCallback? onAccountChanged;
+
+  /// Called after a full local wipe so the shell can rebuild its stores.
+  final VoidCallback? onDataWiped;
+
+  /// Deletes the training DB files and audio on disk — key-independent, so
+  /// it also removes a legacy-keyed database while the session runs on the
+  /// memory store.
+  final Future<void> Function()? wipeTrainingFiles;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -291,8 +302,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 16),
             _DeleteAllCard(onConfirmed: () async {
+              await widget.profileStore.deleteAll(); // all pseudonyms + audio
+              await widget.wipeTrainingFiles?.call(); // legacy DB files too
               await widget.store.deleteAllData();
               await widget.consent.withdrawAll();
+              widget.onDataWiped?.call();
               if (mounted) setState(() {});
             }),
           ],
@@ -354,10 +368,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ));
       return;
     }
-    // Server confirmed: wipe everything local — profile store, training
-    // samples, stored DB key, consents.
+    // Server confirmed: wipe everything local — training store (files
+    // included), profile store, stored DB key, consents. The DB files go
+    // BEFORE the key: a new key on the old files would never open them.
+    await widget.profileStore.deleteAll();
+    await widget.wipeTrainingFiles?.call(); // legacy DB files too
     await widget.store.deleteAllData();
-    await widget.profileStore.deleteAllForUser(widget.pseudonym);
     final keyStore = SecureKeyValueStore();
     await keyStore.delete(keyProfileDbKey);
     await keyStore.delete('account_session_token');

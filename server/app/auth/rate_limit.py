@@ -8,6 +8,7 @@ class RateLimiter:
         self._limit = limit
         self._window = window_s
         self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._since_prune = 0
 
     def allow(self, key: str) -> bool:
         now = time.monotonic()
@@ -17,4 +18,18 @@ class RateLimiter:
         if len(hits) >= self._limit:
             return False
         hits.append(now)
+        self._since_prune += 1
+        if self._since_prune >= 256:
+            self.prune()
         return True
+
+    def has_key(self, key: str) -> bool:
+        return key in self._hits
+
+    def prune(self) -> None:
+        """Drop keys idle longer than the window — memory stays bounded."""
+        now = time.monotonic()
+        for key in [k for k, hits in self._hits.items()
+                    if not hits or now - hits[-1] > self._window]:
+            del self._hits[key]
+        self._since_prune = 0

@@ -6,7 +6,10 @@ Security properties (tested in tests/test_protocol.py):
 - exactly one in-memory utterance buffer per session, hard-capped at
   max_utterance_bytes, zeroed and cleared after each ASR snapshot;
 - text and list size caps on every inbound JSON message;
-- token-bucket rate limiting per device token (close 4008);
+- token-bucket rate limiting, one bucket per app instance, keyed by client
+  IP and device token (close 4008); reconnecting does not reset the budget.
+  Behind a reverse proxy all clients may share one IP unless forwarding
+  headers are configured — trust them only from a trusted proxy;
 - zero-payload logging: session id, latencies, exception types only.
 """
 from __future__ import annotations
@@ -80,7 +83,8 @@ def _validate_session(payload: dict, settings: Settings | None = None) -> tuple[
     return token, [g for g in glossary], [dict(p) for p in pairs]
 
 
-async def translate_ws(ws: WebSocket, settings: Settings, services: Services) -> None:
+async def translate_ws(ws: WebSocket, settings: Settings, services: Services,
+                       limiter: RateLimiter | None = None) -> None:
     await ws.accept()
     session_id = f"s{time.monotonic_ns():x}"
     consent_verified = False
@@ -88,7 +92,10 @@ async def translate_ws(ws: WebSocket, settings: Settings, services: Services) ->
     glossary: list[str] = []
     correction_pairs: list[dict[str, str]] = []
     pcm_buffer = bytearray()
-    limiter = RateLimiter(RATE_LIMIT_MESSAGES, RATE_LIMIT_WINDOW_S)
+    # One limiter per app instance (passed in); reconnecting must not
+    # reset the budget.
+    if limiter is None:
+        limiter = RateLimiter(RATE_LIMIT_MESSAGES, RATE_LIMIT_WINDOW_S)
 
     try:
         while True:
@@ -111,7 +118,12 @@ async def translate_ws(ws: WebSocket, settings: Settings, services: Services) ->
             text = message.get("text")
             if text is None:
                 continue
-            if not limiter.allow(device_token or "unauthenticated"):
+            client_ip = ws.client.host if ws.client else "local"
+            # IP bucket always; token bucket additionally once known — a
+            # rotating token from one IP cannot bypass the IP budget.
+            if not limiter.allow(f"ip:{client_ip}"):
+                raise SessionClose(CLOSE_RATE)
+            if device_token and not limiter.allow(f"tok:{device_token}"):
                 raise SessionClose(CLOSE_RATE)
             try:
                 payload = json.loads(text)
@@ -125,7 +137,8 @@ async def translate_ws(ws: WebSocket, settings: Settings, services: Services) ->
             try:
                 if msg_type == "session_start":
                     device_token, glossary, correction_pairs = _validate_session(payload, settings)
-                    if not limiter.allow(device_token):
+                    client_ip = ws.client.host if ws.client else "local"
+                    if not limiter.allow(f"ip:{client_ip}") or not limiter.allow(f"tok:{device_token}"):
                         raise SessionClose(CLOSE_RATE)
                     consent_verified = True
                     await ws.send_json({"type": "session_ready", "session_id": session_id})

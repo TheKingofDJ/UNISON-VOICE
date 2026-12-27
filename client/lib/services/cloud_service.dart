@@ -20,17 +20,38 @@ class WebSocketConnection implements SocketConnection {  WebSocketChannel? _chan
 
   @override
   Future<void> connect(Uri uri) async {
-    _channel = WebSocketChannel.connect(uri);
-    _channel!.stream.listen(
+    // Repeated utterances must not leak sockets: drop the old channel first.
+    final previous = _channel;
+    if (previous != null) {
+      _channel = null;
+      try {
+        await previous.sink.close();
+      } on Exception {
+        // already gone
+      }
+    }
+    final channel = WebSocketChannel.connect(uri);
+    _channel = channel;
+    channel.stream.listen(
       (data) => _controller.add(data),
       onError: _controller.addError,
       onDone: () => _controller.close(),
     );
-    await _channel!.ready;
+    await channel.ready;
   }
 
   @override
-  void send(dynamic data) => _channel!.sink.add(data);
+  void send(dynamic data) {
+    final channel = _channel;
+    if (channel == null || channel.closeCode != null) {
+      return; // closed socket: never add to a closed stream
+    }
+    try {
+      channel.sink.add(data);
+    } on Exception {
+      // socket died mid-frame; the router falls back offline
+    }
+  }
 
   @override
   Stream<dynamic> get messages => _controller.stream;

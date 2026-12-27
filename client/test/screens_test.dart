@@ -8,6 +8,7 @@ import 'package:unison_voice/controller/output_mode.dart';
 import 'package:unison_voice/controller/talk_controller.dart';
 import 'package:unison_voice/services/service_router.dart';
 import 'package:unison_voice/services/speech_translation_service.dart';
+import 'package:unison_voice/services/wav_player.dart';
 import 'package:unison_voice/services/service_router_protocol.dart';
 import 'package:unison_voice/ui/result_screen.dart';
 import 'package:unison_voice/ui/talk_screen.dart';
@@ -54,6 +55,9 @@ class _StubRouter implements ServiceRouterProtocol {
 
   @override
   int get shadowBufferLength => 0;
+
+  @override
+  Future<void> stopPlayback() async {}
 
   @override
   Future<void> close() async {}
@@ -113,7 +117,8 @@ void main() {
         confidence: 0.85,
       ),
       mode: OutputMode.review,
-      onSpeak: (_) async => speakCalls++,
+      player: RecordingWavPlayer(),
+      onSpeak: (_) async => Uint8List.fromList([]),
       onCancel: () {},
       onBack: () {},
     )));
@@ -134,6 +139,7 @@ void main() {
         raw: 'r', normalized: 'R.', candidates: ['R.'], confidence: 0.9,
       ),
       mode: OutputMode.direct,
+      player: RecordingWavPlayer(),
       onSpeak: (_) async {
         speakCalls++;
         await playback.future;

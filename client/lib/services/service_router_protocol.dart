@@ -12,6 +12,9 @@ abstract interface class ServiceRouterProtocol {
   Future<RoutedUtterance> completeUtterance({required bool cloudConsent});
   Future<Uint8List?> synthesize(String text);
 
+  /// Stops platform-voice playback (Stop/Cancel on the Result screen).
+  Future<void> stopPlayback();
+
   /// Shuts the engines and the socket down (screen exit, dispose).
   Future<void> close();
 

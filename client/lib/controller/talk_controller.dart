@@ -206,6 +206,9 @@ class TalkController extends ChangeNotifierBase {
   /// Synthesizes the confirmed text via the router (v2.1 round trip).
   Future<Uint8List?> synthesize(String text) => _router.synthesize(text);
 
+  /// Stops platform-voice playback (Stop/Cancel on the Result screen).
+  Future<void> stopPlayback() => _router.stopPlayback();
+
   void reset() {
     _state = TalkState.idle;
     _result = null;

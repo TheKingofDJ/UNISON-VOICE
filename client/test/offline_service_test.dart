@@ -15,6 +15,9 @@ class _CapturingTts implements SpeechOutput {
     spoken = text;
     return Uint8List.fromList(utf8.encode('RIFF-fake'));
   }
+
+  @override
+  Future<void> stop() async {}
 }
 
 void main() {

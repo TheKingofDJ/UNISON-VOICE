@@ -9,6 +9,9 @@ abstract interface class SpeechOutput {
   /// Speaks the text and returns the audio as WAV bytes (or null when the
   /// platform plays directly without returning audio).
   Future<Uint8List?> synthesizeWav(String text);
+
+  /// Stops an in-flight platform voice immediately (Z-20).
+  Future<void> stop();
 }
 
 /// Offline engine: same client interface as the cloud path (Architecture
@@ -63,6 +66,9 @@ class OfflineSpeechTranslationService implements SpeechTranslationService {
 
   @override
   Future<Uint8List?> synthesize(String text) => _tts.synthesizeWav(text);
+
+  /// Stops the platform voice (Stop/Cancel while it speaks).
+  Future<void> stopPlayback() => _tts.stop();
 
   @override
   Future<void> close() async {}

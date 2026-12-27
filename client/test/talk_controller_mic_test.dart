@@ -49,6 +49,9 @@ class _FakeRouter implements ServiceRouterProtocol {
   Future<Uint8List?> synthesize(String text) async => null;
 
   @override
+  Future<void> stopPlayback() async {}
+
+  @override
   Future<void> close() async {}
 }
 

@@ -49,6 +49,7 @@ void main() {
     await tester.pumpWidget(_wrap(ResultScreen(
       result: _result(),
       mode: OutputMode.review,
+      player: RecordingWavPlayer(),
       onSpeak: (_) async {
         speakCalls++;
         await player.playWav(wav);
@@ -85,6 +86,7 @@ void main() {
     await tester.pumpWidget(_wrap(ResultScreen(
       result: _result(),
       mode: OutputMode.displayOnly,
+      player: RecordingWavPlayer(),
       onSpeak: (_) async {
         speakCalls++;
         await player.playWav(wav);

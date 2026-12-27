@@ -23,6 +23,9 @@ class PlatformSystemVoiceTts implements SpeechOutput {
   Future<void> stop() => _tts.stop();
 
   @override
+  Future<void> stopPlayback() => _tts.stop();
+
+  @override
   Future<Uint8List?> synthesizeWav(String text) async {
     await _tts.speak(text);
     return null;

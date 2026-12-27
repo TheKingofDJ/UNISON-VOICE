@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -13,11 +14,14 @@ import 'controller/talk_controller.dart';
 import 'controller/locale_controller.dart';
 import 'services/local_store.dart';
 import 'services/profile_store.dart';
+import 'package:sqflite_sqlcipher/sqflite.dart'
+        show deleteDatabase, getDatabasesPath;
 import 'services/training_store.dart';
 import 'services/training_sample.dart';
 import 'services/auth_service.dart';
 import 'app_settings.dart';
 import 'services/api_config.dart' show apiBaseUrl;
+import 'services/device_identity.dart';
 import 'services/session.dart';
 import 'services/wav_player.dart';
 import 'ui/about_screen.dart';
@@ -55,7 +59,9 @@ class _AppScopeState extends State<AppScope> {
   Object? _storeError;
   AuthService? _auth;
   PersonalProfileStore? _training;
+  ProfileStoreFactory? _profileFactory;
   String _pseudonym = 'unknown';
+  String _deviceToken = '';
   bool onboardingDone = false;
   double _textScale = 1.0;
   bool _reduceMotion = false;
@@ -127,6 +133,12 @@ class _AppScopeState extends State<AppScope> {
     }
   }
 
+  /// After a full local wipe: rebuild the stores so the app stays usable
+  /// without a restart (fresh key, fresh encrypted files).
+  void _onDataWiped() {
+    unawaited(_initStore());
+  }
+
   /// Pushes consent changes to the account (signed-in users only).
   Future<void> _persistConsents(Map<String, bool> grants) async {
     if (await _authService().me() == null) return;
@@ -143,7 +155,8 @@ class _AppScopeState extends State<AppScope> {
 
   Future<void> _initStore() async {
     try {
-      final opened = widget.store ?? await ProfileStoreFactory().open();
+      _profileFactory = widget.store == null ? ProfileStoreFactory() : null;
+      final opened = widget.store ?? await _profileFactory!.open();
       if (!mounted) return;
       setState(() {
         _store = opened;
@@ -163,22 +176,52 @@ class _AppScopeState extends State<AppScope> {
       _textScale =
           double.tryParse(await opened.setting(keyTextScale) ?? '') ?? 1.0;
       _reduceMotion = (await opened.setting(keyReduceMotion)) == 'true';
-      final deviceToken = await opened.setting(keyDeviceToken);
-      _pseudonym = deviceToken == null ? 'unknown' : deviceToken.substring(0, 16);
       if (mounted) setState(() {});
       // Training store: separate SQLCipher DB, same key as the profile DB.
-      // Falls back to the in-memory store when SQLCipher cannot open
-      // (tests, web, missing native libs) — nothing persists then.
+      // The key comes from the factory instance that opened the profile
+      // store — never a constant. Falls back to the in-memory store when
+      // SQLCipher cannot open (tests, web, missing native libs) or when a
+      // legacy database must not be destroyed (opener returns null).
+      PersonalProfileStore? training;
+      final trainingKey = _profileFactory?.lastKey;
+      if (trainingKey != null) {
+        final opener = TrainingStoreOpener(
+          openWith: (key) async {
+            final store = SqlcipherTrainingStore(dbPath: 'unison_profile', key: key);
+            await store.open();
+            return store;
+          },
+          deleteDbFile: () => deleteDatabase('unison_profile_training.db'),
+        );
+        training = await opener.open(key: trainingKey);
+        if (training == null) {
+          // Existing DB with rows under an unknown key — never destroyed.
+          // ignore: avoid_print
+          print('Unison: training database locked (unknown key); '
+              'using the memory store for this session.');
+        }
+      }
+      _training = training ?? MemoryTrainingStore();
+      // The device token drives the WebSocket session and the training
+      // pseudonym — one identity, derived in one place. Guarded separately:
+      // a platform-channel failure must never block the settings above.
       try {
-        final factory = widget.store == null ? ProfileStoreFactory() : null;
-        final key = factory?.lastKey ??
-            await opened.setting(keyProfileDbKey) ??
-            'unison_dev_key'; // tests inject their own store; key unused there
-        final training = SqlcipherTrainingStore(dbPath: 'unison_profile', key: key);
-        await training.open();
-        _training = training;
+        final token = await DeviceIdentity(SecureKeyValueStore()).deviceToken();
+        _deviceToken = token;
+        _pseudonym = token.isEmpty ? 'unknown' : token.substring(0, 16);
       } on Exception {
-        _training = MemoryTrainingStore();
+        _pseudonym = 'unknown';
+      }
+      // Audio deletion must hit real files: audioRef names a file in the
+      // app's databases directory (where the capture phase will write it).
+      try {
+        final audioDir = await getDatabasesPath();
+        _training!.audioDeleter = (ref) async {
+          final file = File('$audioDir${Platform.pathSeparator}$ref');
+          if (await file.exists()) await file.delete();
+        };
+      } on Exception {
+        // no databases dir (tests): audio deletion stays a no-op there
       }
     } catch (e) {
       if (mounted) setState(() => _storeError = e);
@@ -272,7 +315,9 @@ class _AppScopeState extends State<AppScope> {
               authService: _authService(),
               profileStore: _training!,
               pseudonym: _pseudonym,
-              onAccountChanged: _syncConsentsFromServer),
+              onAccountChanged: _syncConsentsFromServer,
+              onDataWiped: _onDataWiped,
+              wipeTrainingFiles: deleteTrainingArtifacts),
         ),
         GoRoute(path: '/talk', builder: (context, state) => _talk()),
         GoRoute(
@@ -295,10 +340,12 @@ class _AppScopeState extends State<AppScope> {
             return ResultScreen(
               result: result,
               mode: talk.outputMode,
+              player: player,
               onSpeak: (text) async {
-                // Playback integration lands with the platform audio phase.
-                await talk.synthesize(text);
+                // v2.1 round trip: the bytes play through the WavPlayer.
+                return talk.synthesize(text);
               },
+              onStopPlatformVoice: () => talk.stopPlayback(),
               onCancel: () => router.pop(),
               onBack: () => router.pop(),
             );
@@ -334,6 +381,7 @@ class _AppScopeState extends State<AppScope> {
     final pauseMs = (double.tryParse(await store.setting(keyPauseSeconds) ?? '') ?? defaultPauseSeconds) * 1000;
     final controller = defaultTalkController(
       cloudConsent: consent.cloudAllowed,
+      deviceToken: _deviceToken,
       glossary: terms,
       correctionPairs: pairs,
       pauseMs: pauseMs.round(),
