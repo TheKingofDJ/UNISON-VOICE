@@ -345,6 +345,7 @@ class _AppScopeState extends State<AppScope> {
                 // v2.1 round trip: the bytes play through the WavPlayer.
                 return talk.synthesize(text);
               },
+              onStopPlatformVoice: () => talk.stopPlayback(),
               onCancel: () => router.pop(),
               onBack: () => router.pop(),
             );

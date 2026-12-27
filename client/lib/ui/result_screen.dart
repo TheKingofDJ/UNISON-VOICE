@@ -27,6 +27,7 @@ class ResultScreen extends StatefulWidget {
     required this.onCancel,
     required this.onBack,
     required this.player,
+    this.onStopPlatformVoice,
     super.key,
   });
 
@@ -38,6 +39,10 @@ class ResultScreen extends StatefulWidget {
 
   /// Plays the returned WAV bytes; Stop/Cancel stop it (Z-20).
   final WavPlayer player;
+
+  /// Stops the platform voice (flutter_tts) — it plays without returning
+  /// bytes, so the WavPlayer cannot stop it.
+  final Future<void> Function()? onStopPlatformVoice;
   final VoidCallback onCancel;
   final VoidCallback onBack;
 
@@ -141,6 +146,7 @@ class _ResultScreenState extends State<ResultScreen> {
                     onPressed: _speaking
                         ? () {
                             widget.player.stop(); // stop the WAV at once
+                            widget.onStopPlatformVoice?.call(); // and the voice
                             widget.onCancel(); // Stop while speaking (Z-20)
                           }
                         : () => _speak(_selectedCandidate),
@@ -156,6 +162,7 @@ class _ResultScreenState extends State<ResultScreen> {
                     child: Text(l10n.cancel, style: const TextStyle(fontSize: 17)),
                     onPressed: () {
                       widget.player.stop(); // Cancel stops playback too
+                      widget.onStopPlatformVoice?.call();
                       widget.onCancel();
                     },
                   ),

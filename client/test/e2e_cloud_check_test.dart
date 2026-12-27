@@ -16,6 +16,9 @@ import 'package:unison_voice/services/speech_translation_service.dart';
 class _SilentTts implements SpeechOutput {
   @override
   Future<Uint8List?> synthesizeWav(String text) async => null;
+
+  @override
+  Future<void> stop() async {}
 }
 
 class _AlwaysOnline implements ConnectivityProbe {

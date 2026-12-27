@@ -130,6 +130,12 @@ class ServiceRouter implements ServiceRouterProtocol {
     return service.synthesize(text);
   }
 
+  /// Stops platform-voice playback (the WAV path goes through the WavPlayer).
+  Future<void> stopPlayback() async {
+    final service = _active ?? _offline;
+    if (service is OfflineSpeechTranslationService) await service.stopPlayback();
+  }
+
   @override
   String? get liveHeardText {
     final service = _active;

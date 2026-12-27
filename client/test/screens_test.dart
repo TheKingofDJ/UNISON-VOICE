@@ -57,6 +57,9 @@ class _StubRouter implements ServiceRouterProtocol {
   int get shadowBufferLength => 0;
 
   @override
+  Future<void> stopPlayback() async {}
+
+  @override
   Future<void> close() async {}
 }
 

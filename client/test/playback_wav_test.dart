@@ -125,4 +125,31 @@ void main() {
     expect(player.played, isEmpty,
         reason: 'null means the platform voice spoke directly');
   });
+
+  testWidgets('Stop halts the system voice (flutter_tts path), not only WAV',
+      (tester) async {
+    final player = RecordingWavPlayer();
+    final voiceStops = <int>[];
+    final synthDone = Completer<void>();
+    await tester.pumpWidget(_wrap(ResultScreen(
+      result: _result,
+      mode: OutputMode.review,
+      player: player,
+      onSpeak: (text) async {
+        await synthDone.future; // the platform voice is speaking
+        return null; // system voice: no WAV bytes come back
+      },
+      onStopPlatformVoice: () async => voiceStops.add(1),
+      onCancel: () {},
+      onBack: () {},
+    )));
+    await tester.tap(find.text('Sprechen'));
+    await tester.pump();
+    await tester.tap(find.text('Stopp'));
+    await tester.pump();
+    expect(voiceStops, hasLength(1),
+        reason: 'Stop must halt the platform voice too (Z-20)');
+    synthDone.complete();
+    await tester.pumpAndSettle();
+  });
 }
