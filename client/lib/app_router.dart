@@ -21,6 +21,7 @@ import 'services/training_sample.dart';
 import 'services/auth_service.dart';
 import 'app_settings.dart';
 import 'services/api_config.dart' show apiBaseUrl;
+import 'services/device_identity.dart';
 import 'services/session.dart';
 import 'services/wav_player.dart';
 import 'ui/about_screen.dart';
@@ -60,6 +61,7 @@ class _AppScopeState extends State<AppScope> {
   PersonalProfileStore? _training;
   ProfileStoreFactory? _profileFactory;
   String _pseudonym = 'unknown';
+  String _deviceToken = '';
   bool onboardingDone = false;
   double _textScale = 1.0;
   bool _reduceMotion = false;
@@ -174,8 +176,6 @@ class _AppScopeState extends State<AppScope> {
       _textScale =
           double.tryParse(await opened.setting(keyTextScale) ?? '') ?? 1.0;
       _reduceMotion = (await opened.setting(keyReduceMotion)) == 'true';
-      final deviceToken = await opened.setting(keyDeviceToken);
-      _pseudonym = deviceToken == null ? 'unknown' : deviceToken.substring(0, 16);
       if (mounted) setState(() {});
       // Training store: separate SQLCipher DB, same key as the profile DB.
       // The key comes from the factory instance that opened the profile
@@ -202,6 +202,16 @@ class _AppScopeState extends State<AppScope> {
         }
       }
       _training = training ?? MemoryTrainingStore();
+      // The device token drives the WebSocket session and the training
+      // pseudonym — one identity, derived in one place. Guarded separately:
+      // a platform-channel failure must never block the settings above.
+      try {
+        final token = await DeviceIdentity(SecureKeyValueStore()).deviceToken();
+        _deviceToken = token;
+        _pseudonym = token.isEmpty ? 'unknown' : token.substring(0, 16);
+      } on Exception {
+        _pseudonym = 'unknown';
+      }
       // Audio deletion must hit real files: audioRef names a file in the
       // app's databases directory (where the capture phase will write it).
       try {
@@ -368,6 +378,7 @@ class _AppScopeState extends State<AppScope> {
     final pauseMs = (double.tryParse(await store.setting(keyPauseSeconds) ?? '') ?? defaultPauseSeconds) * 1000;
     final controller = defaultTalkController(
       cloudConsent: consent.cloudAllowed,
+      deviceToken: _deviceToken,
       glossary: terms,
       correctionPairs: pairs,
       pauseMs: pauseMs.round(),

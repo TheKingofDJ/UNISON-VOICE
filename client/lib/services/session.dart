@@ -16,6 +16,7 @@ import 'system_voice_tts.dart';
 /// plugged in (ASR_BACKEND=fake etc., see docs/plugging-in-models.md).
 TalkController defaultTalkController({
   bool cloudConsent = true,
+  String deviceToken = '',
   List<String> glossary = const [],
   List<Map<String, String>> correctionPairs = const [],
   int pauseMs = 1200,
@@ -40,6 +41,7 @@ TalkController defaultTalkController({
     offline: offline,
     connectivity: buildProbe(healthUrl),
     ackTimeout: const Duration(milliseconds: 1200), // v3 ACK guard (configurable)
+    deviceToken: deviceToken,
     glossary: glossary,
     correctionPairs: correctionPairs,
     endpointerPauseMs: pauseMs,

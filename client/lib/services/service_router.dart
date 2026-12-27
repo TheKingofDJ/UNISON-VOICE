@@ -74,10 +74,11 @@ class ServiceRouter implements ServiceRouterProtocol {
   SpeechTranslationService? _active;
 
   /// Records one frame into the shadow buffer and forwards it to the active
-  /// engine when streaming.
+  /// engine while it streams (cloud frames flow DURING recording, not only
+  /// after the button is released).
   void recordFrame(Uint8List pcm) {
     _shadow.add(pcm);
-    if (_cloudActive) _cloud.addFrame(pcm);
+    if (identical(_active, _cloud)) _cloud.addFrame(pcm);
   }
 
   /// Selects the engine for this session and starts it with the session
@@ -111,9 +112,12 @@ class ServiceRouter implements ServiceRouterProtocol {
         _shadow.clear();
         _cloudActive = false;
         return RoutedUtterance(result: result, source: UtteranceSource.cloud);
-      } on TimeoutException {
+      } on Exception {
+        // Server error, socket close or ACK timeout: fall back to offline
+        // ONCE with the shadowed audio, and keep the offline engine for the
+        // following synthesis (v2.1 §16).
         _cloudActive = false;
-        // Fall through to the offline path with the shadowed audio.
+        _active = _offline;
       }
     }
     final offlineResult = await _runOffline();
