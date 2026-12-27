@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/training_sample.dart';
-import '../theme/app_theme.dart';
 import '../theme/brand.dart';
 import 'brand_app_bar.dart';
 

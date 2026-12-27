@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:unison_voice/services/api_config.dart' show apiBaseUrl;
 import 'package:unison_voice/services/cloud_service.dart';
 import 'package:unison_voice/services/speech_translation_service.dart';
-import 'package:web_socket_channel/web_socket_channel.dart';
 
 /// Integration: the real cloud protocol client against the real local server
 /// (native uvicorn with fake backends). Skips when no server is running so

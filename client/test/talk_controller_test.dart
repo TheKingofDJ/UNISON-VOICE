@@ -9,9 +9,7 @@ import 'package:unison_voice/services/service_router.dart';
 import 'package:unison_voice/services/service_router_protocol.dart';
 
 class _StubRouter implements ServiceRouterProtocol {
-  _StubRouter({this.online = true, this.hangCloud = false});
-  bool online;
-  bool hangCloud;
+  bool _hangCloud = false;
   int frames = 0;
   int completed = 0;
 
@@ -24,7 +22,7 @@ class _StubRouter implements ServiceRouterProtocol {
   @override
   Future<RoutedUtterance> completeUtterance({required bool cloudConsent}) async {
     completed++;
-    if (hangCloud) {
+    if (_hangCloud) {
       await Future<void>.delayed(const Duration(milliseconds: 120));
       return RoutedUtterance(
         result: const TranscriptResult(
@@ -58,26 +56,6 @@ class _StubRouter implements ServiceRouterProtocol {
 
   @override
   Future<void> close() async {}
-}
-
-class _StubService implements SpeechTranslationService {
-  @override
-  void addFrame(Uint8List pcm) {}
-
-  @override
-  Future<void> stopPlayback() async {}
-
-  @override
-  Future<void> close() async {}
-
-  @override
-  Future<TranscriptResult> finishUtterance() async => throw UnimplementedError();
-
-  @override
-  Future<void> start(SessionConfig cfg) async {}
-
-  @override
-  Future<Uint8List?> synthesize(String text) async => null;
 }
 
 void main() {

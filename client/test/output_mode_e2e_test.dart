@@ -1,18 +1,12 @@
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:unison_voice/app_router.dart';
 import 'package:unison_voice/controller/output_mode.dart';
 import 'package:unison_voice/controller/consent_controller.dart';
 import 'package:unison_voice/controller/locale_controller.dart';
-import 'package:unison_voice/l10n/app_localizations.dart';
 import 'package:unison_voice/services/local_store.dart';
-import 'package:unison_voice/services/service_router.dart';
-import 'package:unison_voice/services/speech_translation_service.dart';
-import 'package:unison_voice/services/service_router_protocol.dart';
 
 /// End-to-end: the stored output_mode must reach the TalkController through
 /// the real Settings screen and change the Result screen behaviour (Z-06).
@@ -25,17 +19,6 @@ void main() {
   LocalStore? store;
   ConsentController? consent;
 
-  Widget wrap(Widget child) => MaterialApp(
-        locale: const Locale('de'),
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: const [Locale('de'), Locale('en')],
-        home: child,
-      );
 
   setUp(() async {
     store = InMemoryLocalStore();

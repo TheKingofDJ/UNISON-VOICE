@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-import 'speech_translation_service.dart';
 import 'service_router.dart';
 
 /// Narrow interface the UI controller depends on; lets widget tests stub the

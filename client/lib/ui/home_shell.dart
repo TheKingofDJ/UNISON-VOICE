@@ -6,11 +6,8 @@ import '../controller/locale_controller.dart';
 import '../controller/talk_controller.dart';
 import '../l10n/app_localizations.dart';
 import '../services/local_store.dart';
-import '../theme/app_theme.dart';
 import 'app_scaffold.dart';
-import 'glossary_screen.dart';
 import 'onboarding_screen.dart';
-import 'settings_screen.dart';
 
 /// Root navigation. Shows onboarding until both consent boxes are decided;
 /// then home routes to Talk, glossary and settings.

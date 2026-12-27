@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:unison_voice/services/api_config.dart';
 import 'package:unison_voice/services/cloud_service.dart';
 import 'package:unison_voice/services/service_router.dart';
-import 'package:unison_voice/services/connectivity.dart';
 import 'package:unison_voice/services/offline_service.dart';
 import 'package:unison_voice/services/phrase_matcher.dart';
 import 'package:unison_voice/services/speech_translation_service.dart';

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../controller/talk_controller.dart';
 import '../l10n/app_localizations.dart';
-import '../theme/app_theme.dart';
 import '../theme/brand.dart';
 import '../theme/motion.dart';
 import 'brand_app_bar.dart';
@@ -149,7 +148,6 @@ class _TalkScreenState extends State<TalkScreen> with SingleTickerProviderStateM
 
   Widget _conversation(BuildContext context, TalkController controller,
       WaveformMode waveformMode, String statusText, bool reduceMotion) {
-    final l10n = AppLocalizations.of(context)!;
     final pillStyle = Theme.of(context).textTheme.bodyMedium?.copyWith(
           color: controller.state == TalkState.error
               ? Theme.of(context).colorScheme.error
@@ -239,7 +237,7 @@ class _TalkScreenState extends State<TalkScreen> with SingleTickerProviderStateM
 
 /// White pill that keeps text readable over the wave.
 class _Pill extends StatelessWidget {
-  const _Pill({required this.child, super.key, this.background = Brand.weiss});
+  const _Pill({required this.child, this.background = Brand.weiss});
   final Widget child;
   final Color background;
 

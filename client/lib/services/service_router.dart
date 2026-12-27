@@ -29,13 +29,11 @@ class ServiceRouter implements ServiceRouterProtocol {
     this.endpointerPauseMs = 1200,
   })  : _cloud = cloud,
         _offline = offline,
-        _connectivity = connectivity,
-        _ackTimeout = ackTimeout;
+        _connectivity = connectivity;
 
   final SpeechTranslationService _cloud;
   final SpeechTranslationService _offline;
   final ConnectivityProbe _connectivity;
-  final Duration _ackTimeout;
 
   /// Glossary terms and released correction pairs for the session
   /// (Z-14/Z-15): the cloud pipeline biases recognition and normalization.
@@ -51,7 +49,6 @@ class ServiceRouter implements ServiceRouterProtocol {
   final String deviceToken;
 
   final List<Uint8List> _shadow = [];
-  bool _cloudActive = false;
 
   // v2.1 §16: the offline-cutover timeout is measured against real server
   // response times, not fixed. Before any measurement we stay generous.
@@ -102,7 +99,6 @@ class ServiceRouter implements ServiceRouterProtocol {
   Future<RoutedUtterance> completeUtterance({required bool cloudConsent}) async {
     final online = cloudConsent && await _connectivity.isOnline();
     if (online) {
-      _cloudActive = true;
       final startedAt = DateTime.now();
       try {
         final result = await _cloud
@@ -110,13 +106,11 @@ class ServiceRouter implements ServiceRouterProtocol {
             .timeout(ackTimeout, onTimeout: () => throw TimeoutException('cloud ack'));
         _cloudLatencies.add(DateTime.now().difference(startedAt));
         _shadow.clear();
-        _cloudActive = false;
         return RoutedUtterance(result: result, source: UtteranceSource.cloud);
       } on Exception {
         // Server error, socket close or ACK timeout: fall back to offline
         // ONCE with the shadowed audio, and keep the offline engine for the
         // following synthesis (v2.1 §16).
-        _cloudActive = false;
         _active = _offline;
       }
     }

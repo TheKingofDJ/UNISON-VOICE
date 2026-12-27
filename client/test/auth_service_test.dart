@@ -6,7 +6,6 @@ import 'package:http/testing.dart';
 
 import 'package:unison_voice/services/auth_service.dart';
 import 'package:unison_voice/services/device_identity.dart';
-import 'package:unison_voice/services/local_store.dart';
 
 const _base = 'http://localhost:8000';
 
@@ -85,8 +84,6 @@ void main() {
   });
 
   test('401 on me clears the token (silent offline degradation)', () async {
-    final service = _service(_jsonHandler((request) async =>
-        http.Response(jsonEncode({'detail': 'unauthorized'}), 401)));
     final ok = _service(_jsonHandler((request) async =>
         http.Response(jsonEncode({'session_token': 'TOKEN123'}), 200)));
     await ok.login('pilot01', 'GutesPasswort!23');
