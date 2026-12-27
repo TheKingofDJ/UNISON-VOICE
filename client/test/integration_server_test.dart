@@ -1,3 +1,6 @@
+@Tags(['integration'])
+library;
+
 /// Integration tests: a REAL local server (uvicorn, fake models) that this
 /// suite spawns itself on a free port with a throwaway database.
 ///
