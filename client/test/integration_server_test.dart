@@ -21,13 +21,10 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:unison_voice/services/cloud_service.dart';
-import 'package:unison_voice/services/connectivity.dart';
 import 'package:unison_voice/services/offline_service.dart';
 import 'package:unison_voice/services/phrase_matcher.dart';
 import 'package:unison_voice/services/service_router.dart';
 import 'package:unison_voice/services/speech_translation_service.dart';
-import 'package:unison_voice/services/system_voice_tts.dart';
-import 'package:web_socket_channel/web_socket_channel.dart';
 
 // flutter_test mocks HttpClient; the suite needs the real network.
 sys.HttpOverrides? _savedOverrides;
@@ -124,7 +121,6 @@ Future<void> _bootstrapAdminAndInvite() async {
   }
   final out = result.stdout as String;
   final pwMatch = RegExp(r'ADMIN   password: (\S+)').firstMatch(out);
-  final inviteMatch = RegExp(r'invite created') != null ? null : null;
   _adminPassword = pwMatch!.group(1)!;
   // The script creates an invitation but does not print the code; mint one
   // directly through the store via a tiny python snippet.
@@ -135,7 +131,7 @@ Future<void> _bootstrapAdminAndInvite() async {
         'import os; os.environ["UNISON_DATA_DIR"]=r"${_dataDir!.path}";'
         'from app.auth.store import AccountsStore;'
         'from app.auth.passwords import new_token, sha256_hex;'
-        'store = AccountsStore(os.environ["UNISON_DATA_DIR"] + r"\\accounts.db");'
+        'store = AccountsStore(os.environ["UNISON_DATA_DIR"] + "/accounts.db");'
         'code = new_token()[:16];'
         'admin = store.connect().execute("SELECT id FROM users WHERE username=\'admin\'").fetchone();'
         'store.create_invitation(code, created_by=admin["id"]);'
@@ -146,7 +142,6 @@ Future<void> _bootstrapAdminAndInvite() async {
     throw StateError('invite creation failed: ${invite.stderr}');
   }
   _inviteCode = (invite.stdout as String).trim().split('\n').last;
-  assert(inviteMatch == null);
 }
 
 void main() {
@@ -234,7 +229,7 @@ void main() {
         ['-c',
             'import os;'
             'from app.auth.store import AccountsStore;'
-            'store = AccountsStore(os.environ["UNISON_DATA_DIR"] + r"\\accounts.db");'
+            'store = AccountsStore(os.environ["UNISON_DATA_DIR"] + "/accounts.db");'
             'user = store.get_user("admin");'
             'print(user["totp_secret"])'],
         workingDirectory: _serverDir().path,
