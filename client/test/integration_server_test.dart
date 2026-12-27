@@ -272,6 +272,9 @@ void main() {
         }
         final result = await service.finishUtterance()
             .timeout(const Duration(seconds: 15));
+        // The service here IS the cloud engine over a real socket: a
+        // successful finishUtterance proves the cloud path (routing between
+        // cloud and offline is covered by the service-router tests).
         expect(result.raw, isNotEmpty);
         expect(result.normalized, isNotEmpty);
         expect(result.candidates.length, lessThanOrEqualTo(3));
