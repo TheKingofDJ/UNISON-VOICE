@@ -172,9 +172,45 @@ class _FakeTrainingStore implements PersonalProfileStore {
   Future<List<TrainingSample>> samples() async => [];
 }
 
+void _artifactTests() {
+  group('deleteTrainingArtifacts (review follow-up)', () {
+    test('removes a legacy DB with rows and all audio files', () async {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+      final dir = await Directory.systemTemp.createTemp('unison_artifacts');
+      final dbFile = '${dir.path}${Platform.pathSeparator}unison_profile_training.db';
+      // A legacy database WITH rows (old key, plain sqlite stand-in —
+      // deletion is key-independent).
+      final db = await databaseFactory.openDatabase(dbFile);
+      await db.execute('CREATE TABLE training_samples (id TEXT)');
+      await db.insert('training_samples', {'id': 'legacy-1'});
+      await db.close();
+      File('${dir.path}${Platform.pathSeparator}audio_abc.wav')
+          .writeAsBytesSync([1]);
+      File('${dir.path}${Platform.pathSeparator}audio_def.wav')
+          .writeAsBytesSync([2]);
+      File('${dir.path}${Platform.pathSeparator}unison_profile_sqlcipher.db')
+          .writeAsBytesSync([3]); // profile DB: must survive
+
+      await deleteTrainingArtifacts(
+          databasesDirectory: dir.path);
+
+      expect(File(dbFile).existsSync(), isFalse,
+          reason: 'the legacy training DB is gone');
+      expect(File('${dir.path}${Platform.pathSeparator}audio_abc.wav')
+          .existsSync(), isFalse);
+      expect(File('${dir.path}${Platform.pathSeparator}audio_def.wav')
+          .existsSync(), isFalse);
+      expect(File('${dir.path}${Platform.pathSeparator}unison_profile_sqlcipher.db')
+          .existsSync(), isTrue);
+      dir.deleteSync(recursive: true);
+    });
+  });
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   _keyTests();
+  _artifactTests();
 }

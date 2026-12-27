@@ -316,7 +316,8 @@ class _AppScopeState extends State<AppScope> {
               profileStore: _training!,
               pseudonym: _pseudonym,
               onAccountChanged: _syncConsentsFromServer,
-              onDataWiped: _onDataWiped),
+              onDataWiped: _onDataWiped,
+              wipeTrainingFiles: deleteTrainingArtifacts),
         ),
         GoRoute(path: '/talk', builder: (context, state) => _talk()),
         GoRoute(

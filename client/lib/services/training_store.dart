@@ -283,3 +283,36 @@ class TrainingStoreOpener {
   }
 }
 
+
+/// Deletes the training database file and every audio file in the app's
+/// databases directory. Deletion needs no key, so this also removes a
+/// database created with the legacy key — even while the session runs on
+/// the memory store. Used by "delete all" and account deletion.
+Future<void> deleteTrainingArtifacts({
+  String dbPath = 'unison_profile',
+  String? databasesDirectory,
+}) async {
+  // Plain file deletion: works regardless of which key encrypted the file
+  // and without the sqflite plugin (journal/wal siblings included).
+  final base = databasesDirectory == null
+      ? dbPath
+      : '$databasesDirectory${Platform.pathSeparator}$dbPath';
+  final dbFile = File('${base}_training.db');
+  final dir = dbFile.parent;
+  for (final sibling in [
+    dbFile.path,
+    '${dbFile.path}-journal',
+    '${dbFile.path}-wal',
+    '${dbFile.path}-shm',
+  ]) {
+    final f = File(sibling);
+    if (f.existsSync()) await f.delete();
+  }
+  if (!dir.existsSync()) return;
+  for (final entity in dir.listSync()) {
+    if (entity is File &&
+        entity.uri.pathSegments.last.startsWith('audio')) {
+      await entity.delete();
+    }
+  }
+}
