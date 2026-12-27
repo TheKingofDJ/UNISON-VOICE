@@ -83,9 +83,14 @@ def create_app(override_settings: Settings | None = None,
             "auth": True,
         }
 
+    # One rate limiter per app instance: reconnecting must not reset the
+    # budget (a per-connection limiter is no limit at all).
+    from app.auth.rate_limit import RateLimiter
+    ws_limiter = RateLimiter(limit=30, window_s=10.0)
+
     @app.websocket("/ws/translate")
     async def ws_translate(websocket: WebSocket) -> None:
-        await translate_ws(websocket, settings, get_services())
+        await translate_ws(websocket, settings, get_services(), ws_limiter)
 
     return app
 
