@@ -3,7 +3,10 @@ import 'dart:typed_data';
 
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:sqflite_common/sqlite_api.dart';
+import 'package:sqflite_common/sqflite.dart' show databaseFactoryOrNull;
 import 'package:sqflite_sqlcipher/sqflite.dart';
 
 import 'training_sample.dart';
@@ -292,12 +295,15 @@ Future<void> deleteTrainingArtifacts({
   String dbPath = 'unison_profile',
   String? databasesDirectory,
 }) async {
+  // No dart:io on web — the browser keeps everything in memory anyway.
+  if (kIsWeb) return;
   // Plain file deletion: works regardless of which key encrypted the file
   // and without the sqflite plugin (journal/wal siblings included).
-  final base = databasesDirectory == null
-      ? dbPath
-      : '$databasesDirectory${Platform.pathSeparator}$dbPath';
-  final dbFile = File('${base}_training.db');
+  // Prefer the globally set factory (ffi in tests); on mobile the
+  // SQLCipher plugin owns the path.
+  final base = databasesDirectory ??
+      await (databaseFactoryOrNull?.getDatabasesPath() ?? getDatabasesPath());
+  final dbFile = File('$base${Platform.pathSeparator}${dbPath}_training.db');
   final dir = dbFile.parent;
   for (final sibling in [
     dbFile.path,
@@ -308,7 +314,9 @@ Future<void> deleteTrainingArtifacts({
     final f = File(sibling);
     if (f.existsSync()) await f.delete();
   }
-  if (!dir.existsSync()) return;
+  // The audio/ subfolder with everything in it.
+  final audioDir = Directory('${dir.path}${Platform.pathSeparator}audio');
+  if (audioDir.existsSync()) await audioDir.delete(recursive: true);
   for (final entity in dir.listSync()) {
     if (entity is File &&
         entity.uri.pathSegments.last.startsWith('audio')) {

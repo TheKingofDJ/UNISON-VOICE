@@ -174,11 +174,20 @@ class _FakeTrainingStore implements PersonalProfileStore {
 
 void _artifactTests() {
   group('deleteTrainingArtifacts (review follow-up)', () {
-    test('removes a legacy DB with rows and all audio files', () async {
+    test('called the way the app does (no arguments): legacy DB with rows, '
+        'audio files and the audio/ subfolder are gone', () async {
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
-      final dir = await Directory.systemTemp.createTemp('unison_artifacts');
-      final dbFile = '${dir.path}${Platform.pathSeparator}unison_profile_training.db';
+      // The app calls this bare; the directory comes from getDatabasesPath().
+      final dir = Directory(await getDatabasesPath());
+      final dbFile =
+          '${dir.path}${Platform.pathSeparator}unison_profile_training.db';
+      // getDatabasesPath() persists between runs: start clean.
+      final stale = File(dbFile);
+      if (stale.existsSync()) stale.deleteSync();
+      final staleAudio =
+          Directory('${dir.path}${Platform.pathSeparator}audio');
+      if (staleAudio.existsSync()) staleAudio.deleteSync(recursive: true);
       // A legacy database WITH rows (old key, plain sqlite stand-in —
       // deletion is key-independent).
       final db = await databaseFactory.openDatabase(dbFile);
@@ -189,14 +198,19 @@ void _artifactTests() {
           .writeAsBytesSync([1]);
       File('${dir.path}${Platform.pathSeparator}audio_def.wav')
           .writeAsBytesSync([2]);
+      final audioSub = Directory('${dir.path}${Platform.pathSeparator}audio');
+      audioSub.createSync();
+      File('${audioSub.path}${Platform.pathSeparator}clip.wav')
+          .writeAsBytesSync([3]);
       File('${dir.path}${Platform.pathSeparator}unison_profile_sqlcipher.db')
-          .writeAsBytesSync([3]); // profile DB: must survive
+          .writeAsBytesSync([4]); // profile DB: must survive
 
-      await deleteTrainingArtifacts(
-          databasesDirectory: dir.path);
+      await deleteTrainingArtifacts();
 
       expect(File(dbFile).existsSync(), isFalse,
           reason: 'the legacy training DB is gone');
+      expect(audioSub.existsSync(), isFalse,
+          reason: 'the audio/ subfolder is removed with everything in it');
       expect(File('${dir.path}${Platform.pathSeparator}audio_abc.wav')
           .existsSync(), isFalse);
       expect(File('${dir.path}${Platform.pathSeparator}audio_def.wav')
