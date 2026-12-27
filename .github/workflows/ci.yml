@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: subosito/flutter-action@278818208f5378f0b7b6b9f35d6213b5815d7d59 # v2.18.0
+      - uses: subosito/flutter-action@f2c4f6686ca8e8d6e6d0f28410eeef506ed66aff # v2.18.0
         with:
           flutter-version: 3.50.4
           channel: stable
@@ -58,7 +58,7 @@ jobs:
           cache: pip
       - name: Install server deps (the suite spawns this interpreter)
         run: pip install -r server/requirements.lock.txt
-      - uses: subosito/flutter-action@278818208f5378f0b7b6b9f35d6213b5815d7d59 # v2.18.0
+      - uses: subosito/flutter-action@f2c4f6686ca8e8d6e6d0f28410eeef506ed66aff # v2.18.0
         with:
           flutter-version: 3.50.4
           channel: stable
@@ -99,7 +99,7 @@ jobs:
       - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
         with:
           python-version: '3.12'
-      - uses: subosito/flutter-action@278818208f5378f0b7b6b9f35d6213b5815d7d59 # v2.18.0
+      - uses: subosito/flutter-action@f2c4f6686ca8e8d6e6d0f28410eeef506ed66aff # v2.18.0
         with:
           flutter-version: 3.50.4
           channel: stable
