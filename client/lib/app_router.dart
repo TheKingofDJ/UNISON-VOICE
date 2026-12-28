@@ -134,8 +134,16 @@ class _AppScopeState extends State<AppScope> {
 
   /// After a full local wipe: rebuild the stores so the app stays usable
   /// without a restart (fresh key, fresh encrypted files).
-  void _onDataWiped() {
-    unawaited(_initStore());
+  Future<void> _onDataWiped() async {
+    await _initStore();
+    // Leave the screen that still holds the closed stores.
+    if (mounted) _router?.go('/');
+  }
+
+  /// Account deletion: the database file goes before its key.
+  Future<void> _wipeProfileFiles() async {
+    await store.close();
+    await deleteProfileDatabase();
   }
 
   /// Pushes consent changes to the account (signed-in users only).
@@ -310,7 +318,8 @@ class _AppScopeState extends State<AppScope> {
               pseudonym: _pseudonym,
               onAccountChanged: _syncConsentsFromServer,
               onDataWiped: _onDataWiped,
-              wipeTrainingFiles: deleteTrainingArtifacts),
+              wipeTrainingFiles: deleteTrainingArtifacts,
+              wipeProfileFiles: _wipeProfileFiles),
         ),
         GoRoute(path: '/talk', builder: (context, state) => _talk()),
         GoRoute(

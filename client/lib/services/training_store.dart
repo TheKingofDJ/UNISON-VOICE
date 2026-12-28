@@ -147,6 +147,7 @@ class SqlcipherTrainingStore implements PersonalProfileStore {
       return;
     }
     if (_opened) await db.close();
+    _opened = false;
   }
 
   @override
@@ -322,6 +323,17 @@ Future<void> deleteTrainingArtifacts({
       await entity.delete();
     }
   }
+}
+
+/// Deletes the profile database file. Close the store first, and delete the
+/// file BEFORE its key: a new key could never open the old file.
+Future<void> deleteProfileDatabase({
+  String dbPath = 'unison_profile',
+  String? databasesDirectory,
+}) async {
+  if (kIsWeb) return;
+  final base = databasesDirectory ?? await _databasesDirectory();
+  await _deleteDatabaseFiles('$base${Platform.pathSeparator}${dbPath}_sqlcipher.db');
 }
 
 /// Deletes one recorded audio file. [audioRef] is relative to the app's

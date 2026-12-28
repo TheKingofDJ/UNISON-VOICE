@@ -34,6 +34,7 @@ class SettingsScreen extends StatefulWidget {
     this.onAccountChanged,
     this.onDataWiped,
     this.wipeTrainingFiles,
+    this.wipeProfileFiles,
     super.key,
   });
 
@@ -54,6 +55,11 @@ class SettingsScreen extends StatefulWidget {
   /// it also removes a legacy-keyed database while the session runs on the
   /// memory store.
   final Future<void> Function()? wipeTrainingFiles;
+
+  /// Closes the profile store and deletes its database file. Account
+  /// deletion only: it also drops the DB key, and a new key could never open
+  /// the old file.
+  final Future<void> Function()? wipeProfileFiles;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -371,12 +377,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // BEFORE the key: a new key on the old files would never open them.
     await widget.profileStore.deleteAll();
     await widget.wipeTrainingFiles?.call(); // legacy DB files too
+    await widget.consent.withdrawAll(); // still needs the open store
     await widget.store.deleteAllData();
+    await widget.wipeProfileFiles?.call();
     final keyStore = SecureKeyValueStore();
     await keyStore.delete(keyProfileDbKey);
     await keyStore.delete('account_session_token');
-    await widget.consent.withdrawAll();
     if (mounted) setState(() => _accountName = null);
+    widget.onDataWiped?.call(); // fresh key, fresh files
   }
 }
 
