@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from app.auth.passwords import new_token, sha256_hex, verify_password
 from app.auth.rate_limit import RateLimiter
 from app.auth import session as session_auth
+from app.auth.ws_ticket import TICKET_TTL_S, WsTickets
 
 # Constant-time dummy hash for unknown usernames (same Argon2 cost either way).
 _DUMMY_HASH = None
@@ -21,7 +22,7 @@ def _dummy_hash() -> str:
     return _DUMMY_HASH
 
 
-def create_auth_router(store) -> APIRouter:
+def create_auth_router(store, ws_tickets: WsTickets) -> APIRouter:
     router = APIRouter(prefix="/auth")
     # Per-app-instance limits so tests (and restarts) start fresh.
     login_limit = RateLimiter(limit=5, window_s=15 * 60)
@@ -29,6 +30,8 @@ def create_auth_router(store) -> APIRouter:
     reset_limit = RateLimiter(limit=5, window_s=60 * 60)
     totp_limit = RateLimiter(limit=5, window_s=60 * 15)
     delete_limit = RateLimiter(limit=5, window_s=60 * 15)
+    # One ticket per utterance: generous for speaking, useless for flooding.
+    ticket_limit = RateLimiter(limit=30, window_s=60)
 
     def _require_user(request: Request) -> dict:
         user = session_auth.resolve_user(store, request)
@@ -102,6 +105,15 @@ def create_auth_router(store) -> APIRouter:
     def me(request: Request):
         user = _require_user(request)
         return {"username": user["username"], "role": user["role"]}
+
+    @router.post("/ws-ticket")
+    def ws_ticket(request: Request, response: Response):
+        user = _require_user(request)
+        if not ticket_limit.allow(f"ticket:{user['id']}"):
+            raise HTTPException(status_code=429, detail="rate_limited")
+        response.headers["Cache-Control"] = "no-store"
+        return {"ticket": ws_tickets.issue(request.state.session_token),
+                "expires_in": TICKET_TTL_S}
 
     @router.get("/consents")
     def get_consents(request: Request):

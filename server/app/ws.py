@@ -1,13 +1,15 @@
 """WebSocket protocol for /ws/translate.
 
 Security properties (tested in tests/test_protocol.py):
-- every session must present a valid device token (close 4001) and explicit
-  cloud consent (close 4003);
+- every session must present a single-use ticket (?ticket=, signed-in
+  accounts) or, without one, a valid device token (close 4001), and always
+  explicit cloud consent (close 4003). A bad ticket ends the connection: it
+  does not fall back to the device token;
 - exactly one in-memory utterance buffer per session, hard-capped at
   max_utterance_bytes, zeroed and cleared after each ASR snapshot;
 - text and list size caps on every inbound JSON message;
 - token-bucket rate limiting, one bucket per app instance, keyed by client
-  IP and device token (close 4008); reconnecting does not reset the budget.
+  IP and account or device token (close 4008); reconnecting does not reset the budget.
   Behind a reverse proxy all clients may share one IP unless forwarding
   headers are configured — trust them only from a trusted proxy;
 - zero-payload logging: session id, latencies, exception types only.
@@ -19,6 +21,7 @@ import json
 import logging
 import re
 import time
+from typing import Callable
 
 from fastapi import WebSocket, WebSocketDisconnect
 
@@ -57,12 +60,16 @@ class SessionClose(Exception):
         self.code = code
 
 
-def _validate_session(payload: dict, settings: Settings | None = None) -> tuple[str, list[str], list[dict[str, str]]]:
+def _validate_device_token(payload: dict, settings: Settings) -> str:
     token = payload.get("device_token")
     if not isinstance(token, str) or not _TOKEN_RE.match(token):
         raise SessionClose(CLOSE_AUTH)
-    if settings is not None and settings.device_token and token != settings.device_token:
+    if settings.device_token and token != settings.device_token:
         raise SessionClose(CLOSE_AUTH)
+    return token
+
+
+def _validate_session(payload: dict) -> tuple[list[str], list[dict[str, str]]]:
     if payload.get("cloud_consent") is not True:
         raise SessionClose(CLOSE_CONSENT)
     glossary = payload.get("glossary", [])
@@ -80,15 +87,20 @@ def _validate_session(payload: dict, settings: Settings | None = None) -> tuple[
         for p in pairs
     ):
         raise ProtocolError("payload_too_large")
-    return token, [g for g in glossary], [dict(p) for p in pairs]
+    return [g for g in glossary], [dict(p) for p in pairs]
 
 
 async def translate_ws(ws: WebSocket, settings: Settings, services: Services,
-                       limiter: RateLimiter | None = None) -> None:
+                       limiter: RateLimiter | None = None,
+                       ticket_user: Callable[[str], dict | None] = lambda _: None) -> None:
+    ticket = ws.query_params.get("ticket")
+    # uvicorn logs the URL on accept: the ticket must be gone by then.
+    ws.scope["query_string"] = b""
     await ws.accept()
     session_id = f"s{time.monotonic_ns():x}"
     consent_verified = False
-    device_token = ""
+    # Who is speaking, as a rate-limit key: "user:<id>" or "tok:<device token>".
+    identity = ""
     glossary: list[str] = []
     correction_pairs: list[dict[str, str]] = []
     pcm_buffer = bytearray()
@@ -98,6 +110,14 @@ async def translate_ws(ws: WebSocket, settings: Settings, services: Services,
         limiter = RateLimiter(RATE_LIMIT_MESSAGES, RATE_LIMIT_WINDOW_S)
 
     try:
+        if ticket is not None:
+            if not limiter.allow(f"ip:{ws.client.host if ws.client else 'local'}"):
+                raise SessionClose(CLOSE_RATE)
+            user = await asyncio.to_thread(ticket_user, ticket)
+            if user is None:
+                raise SessionClose(CLOSE_AUTH)
+            identity = f"user:{user['id']}"
+
         while True:
             message = await ws.receive()
             if message.get("type") == "websocket.disconnect":
@@ -123,7 +143,7 @@ async def translate_ws(ws: WebSocket, settings: Settings, services: Services,
             # rotating token from one IP cannot bypass the IP budget.
             if not limiter.allow(f"ip:{client_ip}"):
                 raise SessionClose(CLOSE_RATE)
-            if device_token and not limiter.allow(f"tok:{device_token}"):
+            if identity and not limiter.allow(identity):
                 raise SessionClose(CLOSE_RATE)
             try:
                 payload = json.loads(text)
@@ -136,9 +156,11 @@ async def translate_ws(ws: WebSocket, settings: Settings, services: Services,
             msg_type = payload.get("type")
             try:
                 if msg_type == "session_start":
-                    device_token, glossary, correction_pairs = _validate_session(payload, settings)
+                    if ticket is None:
+                        identity = f"tok:{_validate_device_token(payload, settings)}"
+                    glossary, correction_pairs = _validate_session(payload)
                     client_ip = ws.client.host if ws.client else "local"
-                    if not limiter.allow(f"ip:{client_ip}") or not limiter.allow(f"tok:{device_token}"):
+                    if not limiter.allow(f"ip:{client_ip}") or not limiter.allow(identity):
                         raise SessionClose(CLOSE_RATE)
                     consent_verified = True
                     await ws.send_json({"type": "session_ready", "session_id": session_id})

@@ -15,6 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import Settings
 from app.auth.routes import create_auth_router
 from app.auth.store import AccountsStore
+from app.auth.ws_ticket import WsTickets
 from app.services import Services, build_services
 from app.ws import translate_ws
 
@@ -70,7 +71,8 @@ def create_app(override_settings: Settings | None = None,
         accounts_store = AccountsStore(str(data_dir / "accounts.db"))
     accounts = accounts_store
     accounts.init_schema()
-    app.include_router(create_auth_router(accounts))
+    ws_tickets = WsTickets()
+    app.include_router(create_auth_router(accounts, ws_tickets))
     from app.auth.admin import create_admin_router
     app.include_router(create_admin_router(accounts))
 
@@ -90,9 +92,14 @@ def create_app(override_settings: Settings | None = None,
     from app.auth.rate_limit import RateLimiter
     ws_limiter = RateLimiter(limit=30, window_s=10.0)
 
+    def ticket_user(ticket: str) -> dict | None:
+        """The account behind a ticket, if its session is still live."""
+        session_token = ws_tickets.redeem(ticket)
+        return accounts.resolve_session(session_token) if session_token else None
+
     @app.websocket("/ws/translate")
     async def ws_translate(websocket: WebSocket) -> None:
-        await translate_ws(websocket, settings, get_services(), ws_limiter)
+        await translate_ws(websocket, settings, get_services(), ws_limiter, ticket_user)
 
     return app
 
