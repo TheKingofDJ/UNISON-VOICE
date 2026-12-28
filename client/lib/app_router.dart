@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -15,7 +14,7 @@ import 'controller/locale_controller.dart';
 import 'services/local_store.dart';
 import 'services/profile_store.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart'
-        show deleteDatabase, getDatabasesPath;
+        show deleteDatabase;
 import 'services/training_store.dart';
 import 'services/training_sample.dart';
 import 'services/auth_service.dart';
@@ -201,7 +200,10 @@ class _AppScopeState extends State<AppScope> {
               'using the memory store for this session.');
         }
       }
-      _training = training ?? MemoryTrainingStore();
+      // Audio deletion must hit real files: audioRef names a file in the
+      // app's databases directory (where the capture phase will write it).
+      _training = (training ?? MemoryTrainingStore())
+        ..audioDeleter = deleteAudioFile;
       // The device token drives the WebSocket session and the training
       // pseudonym — one identity, derived in one place. Guarded separately:
       // a platform-channel failure must never block the settings above.
@@ -211,17 +213,6 @@ class _AppScopeState extends State<AppScope> {
         _pseudonym = token.isEmpty ? 'unknown' : token.substring(0, 16);
       } on Exception {
         _pseudonym = 'unknown';
-      }
-      // Audio deletion must hit real files: audioRef names a file in the
-      // app's databases directory (where the capture phase will write it).
-      try {
-        final audioDir = await getDatabasesPath();
-        _training!.audioDeleter = (ref) async {
-          final file = File('$audioDir${Platform.pathSeparator}$ref');
-          if (await file.exists()) await file.delete();
-        };
-      } on Exception {
-        // no databases dir (tests): audio deletion stays a no-op there
       }
       // Sessions logged out while offline are revoked as soon as possible.
       unawaited(_authService().flushPendingRevocations());

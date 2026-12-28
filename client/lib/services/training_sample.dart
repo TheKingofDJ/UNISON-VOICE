@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 /// A training sample: created ONLY from confirmed output (Speak tapped in
@@ -20,6 +21,16 @@ class TrainingSample {
   final String consentVersion;
   final DateTime capturedAt;
   final String? audioRef; // private file path — ONLY with consent_recordings
+
+  TrainingSample withAudioRef(String ref) => TrainingSample(
+        id: id,
+        pseudonym: pseudonym,
+        transcript: transcript,
+        correction: correction,
+        consentVersion: consentVersion,
+        capturedAt: capturedAt,
+        audioRef: ref,
+      );
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -60,7 +71,7 @@ abstract interface class PersonalProfileStore {
 
   /// Real file deletion for audio; injected by the app shell so the store
   /// stays testable. Never a silent no-op in production.
-  set audioDeleter(void Function(String audioRef) deleter);
+  set audioDeleter(FutureOr<void> Function(String audioRef) deleter);
 }
 
 /// Retention limit per user (oldest deleted first).

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -98,19 +99,20 @@ class SqlcipherTrainingStore implements PersonalProfileStore {
     final rows = await db.query('training_samples',
         where: 'id = ?', columns: ['audio_ref']);
     final audioRef = rows.isEmpty ? null : rows.first['audio_ref'] as String?;
-    await db.delete('training_samples', where: 'id = ?', whereArgs: [id]);
+    // File first: if it fails, the row still names it and a retry works.
     if (audioRef != null) await deleteAudio(audioRef);
+    await db.delete('training_samples', where: 'id = ?', whereArgs: [id]);
   }
 
   @override
   Future<void> deleteAllForUser(String pseudonym) async {
     final rows = await db.query('training_samples',
         where: 'pseudonym = ?', columns: ['audio_ref']);
-    await db.delete('training_samples', where: 'pseudonym = ?', whereArgs: [pseudonym]);
     for (final row in rows) {
       final ref = row['audio_ref'] as String?;
       if (ref != null) await deleteAudio(ref);
     }
+    await db.delete('training_samples', where: 'pseudonym = ?', whereArgs: [pseudonym]);
   }
 
   @override
@@ -123,11 +125,11 @@ class SqlcipherTrainingStore implements PersonalProfileStore {
   Future<void> deleteAll() async {
     if (_opened) {
       final refs = await db.query('training_samples', columns: ['audio_ref']);
-      await db.delete('training_samples');
       for (final row in refs) {
         final ref = row['audio_ref'] as String?;
         if (ref != null) await deleteAudio(ref);
       }
+      await db.delete('training_samples');
     }
     await close();
     final deleteFile = _deleteFileHook;
@@ -149,13 +151,14 @@ class SqlcipherTrainingStore implements PersonalProfileStore {
 
   @override
   Future<void> deleteAudio(String audioRef) async {
-    // Audio files live in the app-private dir; deletion goes through the
-    // platform file API at the call site (injected) to stay testable.
-    if (_audioDeleter != null) _audioDeleter!(audioRef);
+    // Audio files live in the app-private dir; the app shell injects
+    // deleteAudioFile, tests inject their own.
+    await _audioDeleter?.call(audioRef);
   }
 
-  void Function(String audioRef)? _audioDeleter;
-  set audioDeleter(void Function(String audioRef) deleter) => _audioDeleter = deleter;
+  FutureOr<void> Function(String audioRef)? _audioDeleter;
+  set audioDeleter(FutureOr<void> Function(String audioRef) deleter) =>
+      _audioDeleter = deleter;
 
   @override
   Future<Uint8List> exportAll(String pseudonym) async {
@@ -182,13 +185,18 @@ class MemoryTrainingStore implements PersonalProfileStore {
 
   MemoryTrainingStore({this.retentionLimit = maxTrainingSamples});
 
-  void Function(String audioRef)? _audioDeleter;
-  set audioDeleter(void Function(String audioRef) deleter) => _audioDeleter = deleter;
+  FutureOr<void> Function(String audioRef)? _audioDeleter;
+  set audioDeleter(FutureOr<void> Function(String audioRef) deleter) =>
+      _audioDeleter = deleter;
 
   @override
   Future<void> addSample(TrainingSample sample) async {
     _samples.add(sample);
-    if (_samples.length > retentionLimit) _samples.removeAt(0);
+    if (_samples.length > retentionLimit) {
+      final ref = _samples.first.audioRef;
+      if (ref != null) await deleteAudio(ref);
+      _samples.removeAt(0);
+    }
   }
 
   @override
@@ -200,27 +208,29 @@ class MemoryTrainingStore implements PersonalProfileStore {
   @override
   Future<void> deleteSample(String id) async {
     final ref = _samples.where((s) => s.id == id).map((s) => s.audioRef).firstOrNull;
-    _samples.removeWhere((s) => s.id == id);
     if (ref != null) await deleteAudio(ref);
+    _samples.removeWhere((s) => s.id == id);
   }
 
   @override
   Future<void> deleteAllForUser(String pseudonym) async {
-    final refs = _samples.where((s) => s.pseudonym == pseudonym).map((s) => s.audioRef);
-    _samples.removeWhere((s) => s.pseudonym == pseudonym);
-    for (final ref in refs) {
-      if (ref != null) await deleteAudio(ref);
+    final ids = [
+      for (final s in _samples)
+        if (s.pseudonym == pseudonym) s.id,
+    ];
+    for (final id in ids) {
+      await deleteSample(id);
     }
   }
 
   @override
   Future<void> deleteAll() async {
     final refs = _samples.map((s) => s.audioRef).whereType<String>().toList();
-    _samples.clear();
-    _audio.clear();
     for (final ref in refs) {
       await deleteAudio(ref);
     }
+    _samples.clear();
+    _audio.clear();
   }
 
   @override
@@ -229,12 +239,15 @@ class MemoryTrainingStore implements PersonalProfileStore {
   @override
   Future<void> deleteAudio(String audioRef) async {
     _audio.remove(audioRef);
-    _audioDeleter?.call(audioRef);
+    await _audioDeleter?.call(audioRef);
   }
 
   @override
-  Future<void> attachAudioRef(String sampleId, String audioRef) async =>
-      _audio[audioRef] = Uint8List.fromList([1]);
+  Future<void> attachAudioRef(String sampleId, String audioRef) async {
+    _audio[audioRef] = Uint8List.fromList([1]);
+    final index = _samples.indexWhere((s) => s.id == sampleId);
+    if (index >= 0) _samples[index] = _samples[index].withAudioRef(audioRef);
+  }
 
   @override
   Future<Uint8List> exportAll(String pseudonym) async {
@@ -297,23 +310,9 @@ Future<void> deleteTrainingArtifacts({
 }) async {
   // No dart:io on web — the browser keeps everything in memory anyway.
   if (kIsWeb) return;
-  // Plain file deletion: works regardless of which key encrypted the file
-  // and without the sqflite plugin (journal/wal siblings included).
-  // Prefer the globally set factory (ffi in tests); on mobile the
-  // SQLCipher plugin owns the path.
-  final base = databasesDirectory ??
-      await (databaseFactoryOrNull?.getDatabasesPath() ?? getDatabasesPath());
-  final dbFile = File('$base${Platform.pathSeparator}${dbPath}_training.db');
-  final dir = dbFile.parent;
-  for (final sibling in [
-    dbFile.path,
-    '${dbFile.path}-journal',
-    '${dbFile.path}-wal',
-    '${dbFile.path}-shm',
-  ]) {
-    final f = File(sibling);
-    if (f.existsSync()) await f.delete();
-  }
+  final base = databasesDirectory ?? await _databasesDirectory();
+  await _deleteDatabaseFiles('$base${Platform.pathSeparator}${dbPath}_training.db');
+  final dir = Directory(base);
   // The audio/ subfolder with everything in it.
   final audioDir = Directory('${dir.path}${Platform.pathSeparator}audio');
   if (audioDir.existsSync()) await audioDir.delete(recursive: true);
@@ -322,5 +321,28 @@ Future<void> deleteTrainingArtifacts({
         entity.uri.pathSegments.last.startsWith('audio')) {
       await entity.delete();
     }
+  }
+}
+
+/// Deletes one recorded audio file. [audioRef] is relative to the app's
+/// databases directory; a file that is already gone is fine.
+Future<void> deleteAudioFile(String audioRef, {String? databasesDirectory}) async {
+  if (kIsWeb) return;
+  final base = databasesDirectory ?? await _databasesDirectory();
+  final file = File('$base${Platform.pathSeparator}$audioRef');
+  if (file.existsSync()) await file.delete();
+}
+
+/// Prefer the globally set factory (ffi in tests); on mobile the SQLCipher
+/// plugin owns the path.
+Future<String> _databasesDirectory() async =>
+    await (databaseFactoryOrNull?.getDatabasesPath() ?? getDatabasesPath());
+
+/// Plain file deletion: works regardless of which key encrypted the file and
+/// without the sqflite plugin (journal/wal siblings included).
+Future<void> _deleteDatabaseFiles(String path) async {
+  for (final suffix in ['', '-journal', '-wal', '-shm']) {
+    final file = File('$path$suffix');
+    if (file.existsSync()) await file.delete();
   }
 }
