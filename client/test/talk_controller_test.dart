@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:unison_voice/controller/talk_controller.dart';
+import 'package:unison_voice/services/audio_capture.dart';
 import 'package:unison_voice/services/speech_translation_service.dart';
 import 'package:unison_voice/services/service_router.dart';
 import 'package:unison_voice/services/service_router_protocol.dart';
@@ -72,6 +73,25 @@ void main() {
         reason: 'the processing screen must be visible (demo handoff §2.5)');
   });
 
+  test('micReady is false until the first audio frame arrives', () async {
+    final capture = _GatedCapture();
+    final controller = TalkController(
+      router: _StubRouter(),
+      cloudConsent: false,
+      capture: capture,
+    );
+    await controller.startListening();
+    expect(controller.state, TalkState.listening);
+    expect(controller.micReady, isFalse,
+        reason: 'no audio yet: the UI must not claim to be listening');
+
+    capture.releaseFrame();
+    await pumpEventQueue;
+    expect(controller.micReady, isTrue,
+        reason: 'audio is flowing: the UI may say it is listening');
+    await controller.captureReleased;
+  });
+
   test('startListening -> processing -> result transitions', () async {
     final router = _StubRouter();
     final controller = TalkController(router: router, cloudConsent: true);
@@ -103,3 +123,17 @@ void main() {
   });
 }
 
+class _GatedCapture implements AudioCapture {
+  void Function(Uint8List pcm)? _onFrame;
+
+  @override
+  Future<void> start(void Function(Uint8List pcm) cb) async {
+    _onFrame = cb;
+  }
+
+  void releaseFrame() =>
+      _onFrame?.call(Uint8List.fromList(List.filled(3200, 7)));
+
+  @override
+  Future<void> stop() async {}
+}

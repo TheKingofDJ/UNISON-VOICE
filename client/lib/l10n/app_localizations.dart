@@ -167,6 +167,12 @@ abstract class AppLocalizations {
   /// **'Halten zum Sprechen'**
   String get holdToTalk;
 
+  /// No description provided for @waitingForMic.
+  ///
+  /// In de, this message translates to:
+  /// **'Mikrofon startet …'**
+  String get waitingForMic;
+
   /// No description provided for @listening.
   ///
   /// In de, this message translates to:

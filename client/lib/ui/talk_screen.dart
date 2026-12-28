@@ -81,7 +81,8 @@ class _TalkScreenState extends State<TalkScreen> with SingleTickerProviderStateM
     // Offline centre text from the approved mockup replaces the idle hint.
     final statusText = switch (controller.state) {
       TalkState.idle => controller.isOffline ? l10n.offlineCenterHint : l10n.idleHint,
-      TalkState.listening => l10n.listening,
+      TalkState.listening =>
+          controller.micReady ? l10n.listening : l10n.waitingForMic,
       TalkState.processing || TalkState.result => l10n.processing,
       TalkState.error => l10n.errorState,
     };

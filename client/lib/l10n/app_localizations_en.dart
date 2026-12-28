@@ -48,6 +48,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get holdToTalk => 'Hold to speak';
 
   @override
+  String get waitingForMic => 'Microphone starting …';
+
+  @override
   String get listening => 'I am listening …';
 
   @override
