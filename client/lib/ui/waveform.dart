@@ -119,7 +119,8 @@ class _WaveformPainter extends CustomPainter {
           return;
         }
         _drawWave(canvas, size, paint,
-            level: level.clamp(0.3, 0.9).toDouble(), phase: breath * 2 * pi);
+            // Speech is 0.02–0.3 RMS; the root spreads it over the height.
+            level: (sqrt(level) * 1.5).clamp(0.3, 0.9).toDouble(), phase: breath * 2 * pi);
       case WaveformMode.processing:
       case WaveformMode.speaking:
         _drawWave(canvas, size, paint,

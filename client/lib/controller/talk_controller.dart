@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
+import '../services/amplitude_endpointer.dart';
 import '../services/audio_capture.dart';
 import 'output_mode.dart';
 import '../services/vad_endpoint.dart';
@@ -20,6 +21,7 @@ class TalkController extends ChangeNotifierBase {
     required bool cloudConsent,
     this.simulateError = false,
     AudioCapture? capture,
+    this.endpointer,
   })  : _router = router,
         _cloudConsent = cloudConsent,
         _capture = capture;
@@ -27,6 +29,10 @@ class TalkController extends ChangeNotifierBase {
   final ServiceRouterProtocol _router;
   final bool _cloudConsent;
   final bool simulateError;
+
+  /// Ends the utterance after the configured pause (Z-27); null leaves the
+  /// end to the button alone. The button always works as well.
+  final AmplitudeEndpointer? endpointer;
 
   /// Real mic capture; null keeps the synthetic source (tests, web demo
   /// without microphone permission).
@@ -94,10 +100,14 @@ class TalkController extends ChangeNotifierBase {
         final sink = StreamController<Uint8List>();
         _captureSink = sink;
         await capture.start(sink.add);
+        endpointer?.reset();
         _captureSub = sink.stream.listen((frame) {
           _router.recordFrame(frame);
-          _amplitudes.add(amplitudeOfPcm(frame));
+          final level = amplitudeOfPcm(frame);
+          _amplitudes.add(level);
           notifyListeners();
+          final frameMs = frame.length ~/ _bytesPerMs;
+          if (endpointer?.feed(level, frameMs) ?? false) stopListening();
         });
       } else {
       // Synthetic source (tests, web demo without mic permission): amplitude
@@ -162,6 +172,9 @@ class TalkController extends ChangeNotifierBase {
     _amplitudes.clear();
     notifyListeners();
   }
+
+  /// 16 kHz, mono, 16 bit.
+  static const _bytesPerMs = 32;
 
   static const _minProcessingDisplay = Duration(milliseconds: 600);
 

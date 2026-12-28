@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../controller/talk_controller.dart';
+import 'amplitude_endpointer.dart';
 import 'api_config.dart';
 import 'cloud_service.dart';
 import 'connectivity.dart';
@@ -50,5 +51,10 @@ TalkController defaultTalkController({
   // so the browser keeps the synthetic source until the getUserMedia capture
   // lands (handover task 7c). Mobile uses the real microphone.
   final AudioCapture capture = kIsWeb ? SyntheticAudioCapture() : RecordAudioCapture();
-  return TalkController(router: router, cloudConsent: cloudConsent, capture: capture);
+  return TalkController(
+    router: router,
+    cloudConsent: cloudConsent,
+    capture: capture,
+    endpointer: AmplitudeEndpointer(pauseMs: router.endpointerPauseMs),
+  );
 }

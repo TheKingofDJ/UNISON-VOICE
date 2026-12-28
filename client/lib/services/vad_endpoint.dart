@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:vad/src/vad_handler_base.dart';
@@ -76,6 +77,5 @@ double amplitudeOfPcm(Uint8List pcm) {
     count++;
   }
   if (count == 0) return 0;
-  final rms = (sumSquares / count).abs().toDouble();
-  return (rms / 32768).clamp(0.0, 1.0);
+  return (sqrt(sumSquares / count) / 32768).clamp(0.0, 1.0);
 }

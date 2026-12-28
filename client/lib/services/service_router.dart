@@ -40,9 +40,8 @@ class ServiceRouter implements ServiceRouterProtocol {
   final List<String> glossary;
   final List<Map<String, String>> correctionPairs;
 
-  /// End-of-speech pause from the settings screen (Z-27, 0.8–2.0 s). The VAD
-  /// endpointer consumes it once automatic endpointing lands (hold-to-talk
-  /// decides the utterance end until then).
+  /// End-of-speech pause from the settings screen (Z-27, 0.8–2.0 s); the
+  /// session wiring hands it to the AmplitudeEndpointer.
   final int endpointerPauseMs;
 
   /// Device token for session_start; injected once onboarding exists.
