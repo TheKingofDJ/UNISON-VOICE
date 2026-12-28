@@ -1,0 +1,53 @@
+name: unison_voice
+description: "Unison Voice — KI übersetzt einzigartige Stimmen (DHBW INDIS research prototype)."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: any
+  cupertino_icons: ^1.0.8
+  flutter_secure_storage: ^11.2.0
+  web_socket_channel: ^3.0.3
+  flutter_tts: ^4.2.5
+  record: ^7.2.0
+  vad: ^0.0.2
+  go_router: ^18.2.1
+  sqflite: ^2.4.8
+  sqflite_sqlcipher: ^3.4.1
+  sqflite_common_ffi: ^2.4.8
+  audioplayers: ^6.8.1
+  http: ^1.7.0
+  video_player: ^2.14.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  generate: true
+  uses-material-design: true
+
+  assets:
+    - assets/brand/icon.png
+    - assets/video/logo-entre.mp4
+
+  fonts:
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope.ttf
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto.ttf
+    - family: Fraunces
+      fonts:
+        - asset: assets/fonts/Fraunces-Italic.ttf
+          style: italic

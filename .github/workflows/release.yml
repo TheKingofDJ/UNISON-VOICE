@@ -1,0 +1,59 @@
+# Release: on version tags only, after CI passed on the tag commit.
+# Builds the web app and the server image, attaches both to a GitHub release.
+# No automatic deployment.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  release:
+    needs: checks
+    runs-on: ubuntu-latest
+    env:
+      REF_NAME: ${{ github.ref_name }}
+    steps:
+      - name: Validate the tag name
+        run: |
+          if [[ ! "$REF_NAME" =~ ^v[0-9A-Za-z.-]+$ ]]; then
+            echo "refusing unexpected tag name: $REF_NAME" >&2
+            exit 1
+          fi
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: subosito/flutter-action@f2c4f6686ca8e8d6e6d0f28410eeef506ed66aff # v2.18.0 (SHA verified via git ls-remote 2026-12-27)
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+          cache: true
+      - name: Build the web app
+        working-directory: client
+        run: |
+          flutter pub get
+          flutter build web --release
+      - name: Package the web app
+        working-directory: client
+        run: |
+          python selfhost_canvasakit.py
+          cd build/web && zip -qr "../../unison-voice-web-${REF_NAME}.zip" . && cd ../..
+      - name: Build the server image
+        working-directory: server
+        run: docker build -t "unison-voice-api:${REF_NAME}" .
+      - name: Save the server image
+        working-directory: server
+        run: docker save "unison-voice-api:${REF_NAME}" -o "unison-voice-api-${REF_NAME}.tar"
+      - name: Create the GitHub release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2 (resolved 2026-12-27)
+        with:
+          files: |
+            client/unison-voice-web-${{ github.ref_name }}.zip
+            server/unison-voice-api-${{ github.ref_name }}.tar
+          generate_release_notes: true

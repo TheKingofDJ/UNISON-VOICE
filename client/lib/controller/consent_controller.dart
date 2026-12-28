@@ -1,0 +1,112 @@
+import '../services/local_store.dart';
+
+/// Consent state for the two separate, unbundled opt-ins (Z-09, GDPR
+/// Art. 9(2)(a)): (1) cloud processing, (2) storing recordings/corrections.
+/// Revocation is as easy as granting (Art. 7(3)).
+class ConsentController {
+  ConsentController(this._store);
+
+  final LocalStore _store;
+  bool? _cloud;
+  bool? _storeAllowed;
+  bool? _recordings;
+  bool? _shared;
+  final List<void Function()> _listeners = [];
+
+  /// Set by the app shell when a signed-in user changes a switch: pushes the
+  /// new grants to the account (server-side consent persistence).
+  void Function(Map<String, bool> grants)? onPersist;
+
+  bool get cloudAllowed => _cloud ?? false;
+  bool get storeAllowed => _storeAllowed ?? false;
+  bool get recordingsAllowed => _recordings ?? false;
+
+  /// Shared-model improvement: the switch stays disabled until the team
+  /// separately approves it (Phase 4 design §2) — always false for now.
+  bool get sharedAllowed => _shared ?? false;
+
+  /// False until the user actively decided both base boxes.
+  bool get decided => _cloud != null && _storeAllowed != null;
+
+  void addListener(void Function() listener) => _listeners.add(listener);
+  void removeListener(void Function() listener) => _listeners.remove(listener);
+
+  Future<void> load() async {
+    final cloud = await _store.setting('consent_cloud');
+    final store = await _store.setting('consent_store');
+    final recordings = await _store.setting('consent_recordings');
+    final shared = await _store.setting('consent_shared_model');
+    _cloud = cloud == null ? null : cloud == 'true';
+    _storeAllowed = store == null ? null : store == 'true';
+    _recordings = recordings == null ? null : recordings == 'true';
+    _shared = shared == null ? null : shared == 'true';
+    _notify();
+  }
+
+  /// Restores the grants loaded from the account (no local writes — the
+  /// server is the source of truth for signed-in users).
+  void applyServerState(Map<String, bool> grants) {
+    _cloud = grants['consent_cloud'];
+    _storeAllowed = grants['consent_store'];
+    _recordings = grants['consent_recordings'];
+    _shared = grants['consent_shared_model'];
+    _notify();
+  }
+
+  /// Current grants (public for the flow-completion server push — an
+  /// all-off decision must persist too, or every refresh re-gates).
+  Map<String, bool> get grants => _grants();
+
+  /// Pushes the current grants even without a toggle change (gate
+  /// completion) — an all-off decision must persist too.
+  void forcePersist() => onPersist?.call(grants);
+
+  Map<String, bool> _grants() => {
+        'consent_cloud': cloudAllowed,
+        'consent_store': storeAllowed,
+        'consent_recordings': recordingsAllowed,
+        'consent_shared_model': sharedAllowed,
+      };
+
+  Future<void> setCloudAllowed(bool allowed) async {
+    _cloud = allowed;
+    await _store.setSetting('consent_cloud', allowed ? 'true' : 'false');
+    _notify();
+    onPersist?.call(_grants());
+  }
+
+  Future<void> setStoreAllowed(bool allowed) async {
+    _storeAllowed = allowed;
+    await _store.setSetting('consent_store', allowed ? 'true' : 'false');
+    _notify();
+    onPersist?.call(_grants());
+  }
+
+  Future<void> setRecordingsAllowed(bool allowed) async {
+    _recordings = allowed;
+    await _store.setSetting('consent_recordings', allowed ? 'true' : 'false');
+    _notify();
+    onPersist?.call(_grants());
+  }
+
+  Future<void> setSharedAllowed(bool allowed) async {
+    _shared = allowed;
+    await _store.setSetting('consent_shared_model', allowed ? 'true' : 'false');
+    _notify();
+    onPersist?.call(_grants());
+  }
+
+  /// Withdraw all opt-ins (settings screen). Stays a decided state.
+  Future<void> withdrawAll() async {
+    await setCloudAllowed(false);
+    await setStoreAllowed(false);
+    await setRecordingsAllowed(false);
+    await setSharedAllowed(false);
+  }
+
+  void _notify() {
+    for (final listener in List.of(_listeners)) {
+      listener();
+    }
+  }
+}

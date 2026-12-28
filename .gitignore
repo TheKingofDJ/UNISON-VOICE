@@ -1,3 +1,87 @@
-# Temporary files and directories
-temp/
+# --- Privacy: never commit audio, models, secrets, participant data ---
+# Audio / recordings
+*.wav
+*.pcm
+*.mp3
+*.m4a
+*.aac
+*.ogg
+*.flac
+recordings/
+uploads/
+exports/
 
+# Models / weights (downloaded or trained)
+*.onnx
+*.gguf
+*.ggml
+*.mlmodelc
+*.tflite
+*.bin
+models/
+weights/
+whisper_cache/
+llm_cache/
+
+# Accounts DB (server runtime data)
+server/data/
+server/**/totp.key
+
+# Secrets / environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+secrets/
+
+# Participant / consent data
+# Consent records / signed scans only — never source code (consent_controller.dart etc.)
+consent_records*
+signed_consent*
+*consent_log*
+consent_exports/
+participants*
+*keylist*
+pseudonym*
+
+# --- Notion-copied sources and generated intermediates (stay local only) ---
+docs/*.pdf
+docs/*.extracted.txt
+docs/compliance.md
+docs/Architecture V3*.md
+logo.jpg
+
+# --- OS / tooling noise ---
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.remember/
+.claude/
+CLAUDE.local.md
+.idea/
+.vscode/
+temp/
+*.log
+core
+.DS_Store
+Thumbs.db
+
+# --- Build outputs ---
+node_modules/
+build/
+dist/
+.dart_tool/
+.flutter-plugins*
+*.iml
+coverage/
+
+# Notion-copied originals stay local (app uses client/assets/brand/)
+/brand/
+# NOTE: client/assets/brand/ is temporarily committed for the handover; clean before release.
+
+# Generated mockup screenshots (local review artifacts)
+client/mockups/

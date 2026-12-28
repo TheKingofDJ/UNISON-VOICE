@@ -7,7 +7,7 @@ License](LICENSE).
 
 Unison Voice is an assistive AI concept for adults whose speech is difficult
 for others to understand because of a motor speech disorder, such as
-dysarthria or apraxia of speech. It learns an individual's way of speaking
+dysarthria or apraxia of speech. It aims to learns an individual's way of speaking German
 and helps turn their own utterances into clear German text and/or
 synthesized speech, while keeping the person in control of what is
 communicated.
@@ -31,6 +31,14 @@ immediate priorities are:
 The project is being shaped with affected people, rather than designing for
 them without their input. Research participation, consent, accessibility, and
 participant safety come before model performance.
+
+The current dev state is: Participants speak, see a normalised sentence with alternatives,
+confirm one, and the phone speaks it. This repository currently ships the complete
+product shape with **fake AI services**; the real models plug in behind the documented
+interfaces (see `docs/plugging-in-models.md`).
+
+> Research prototype. Not a medical device claim, not cleared for real participant
+> data — synthetic test data only until the DPIA is done.
 
 The current project documents are in [`docs/`](docs/):
 
@@ -102,8 +110,73 @@ The project depends on collaboration with:
   solutions.
 
 We are actively reaching out to organizations and professionals who work with
-these communities. Our INDIS coach is **Prof. Dr.-Ing. Harald Mandel**. The
-challenge contact listed in the source brief is **Dr. Marcella Rosenberger**.
+these communities. The challenge contact listed in the source brief is
+**Dr. Marcella Rosenberger**.
+
+## Repository layout
+
+```
+client/              Flutter app (iOS/Android)
+server/              FastAPI backend with fake ASR/normalizer/TTS
+docs/                source documents and contracts (PDFs tracked by the team)
+brand/               logo assets (local only, not committed)
+docker-compose.yml   cpu profile (fakes) / gpu profile (Architecture v3, reference)
+```
+
+## Quickstart (backend, fake AI)
+
+```bash
+docker compose --profile cpu up --build
+# then: curl http://localhost:8000/health
+```
+
+Or without Docker:
+
+```bash
+cd server
+python -m venv .venv && . .venv/Scripts/activate   # Windows Git Bash
+pip install -r requirements.txt
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log
+```
+
+Run the server test suite:
+
+```bash
+cd server && python -m pytest
+```
+
+## Client
+
+```bash
+cd client
+flutter pub get
+flutter test
+flutter run
+```
+
+The app talks to `ws://localhost:8000/ws/translate` in development.
+
+## WebSocket protocol (`/ws/translate`)
+
+1. `session_start` — `{device_token, cloud_consent: true, language, glossary[], correction_pairs[]}`
+   → `session_ready` `{session_id}`. Missing/invalid token → close **4001**;
+   missing consent → close **4003**; message flood → close **4008**.
+2. Binary frames: 16 kHz mono s16le PCM, 100–200 ms each, max 30 s / 960 000 bytes total.
+3. `utterance_end` → `transcript_result`
+   `{raw, normalized, candidates[≤3], confidence, has_prefetched_audio, latency_ms}`
+   followed by the pre-fetched candidate-1 WAV (held silently on the client; played
+   only after the user confirms — EU AI Act Art. 14 human oversight).
+4. `synthesize` `{text}` (fallback for candidates 2/3) → binary WAV → `tts_end`.
+
+## Deployment notes (before any real pilot)
+
+- TLS 1.3 (`wss://`) only, reverse proxy with `proxy_buffering off`, body logging off.
+- Host swap disabled; container runs non-root with `ulimit -c 0` and tmpfs `/tmp`.
+- Zero-payload logging: no audio, transcripts or user text in any log line.
+- Audio is processed in memory and not stored; no claim of cryptographic RAM erasure.
+- EU/German hosting only for Art. 9 voice data, with a signed Art. 28 AVV
+  (e.g. Hetzner GEX44 Falkenstein/Nuremberg or OVHcloud EU — Architecture v3).
+- No analytics, tracking or crash-reporting SDKs anywhere.
 
 ## Proposed product concept
 
@@ -302,8 +375,8 @@ personal liability.
 Official INDIS dates (INDIS session 1, 20 Oct 2026): kick-off 9 to 11 Oct 2026;
 online sessions on 20 Oct and 8 Dec 2026 and on 19 Jan, 16 Feb, 16 Mar,
 20 Apr and 15 Jun 2027; in-person deep dives on 25 Nov 2026 and 11 May 2027;
-interim event on 3 Mar 2027 (in person); final event on 16 Jul 2027, about
-3 pm to 8 pm (as of 8 Dec 2026). The phase periods below
+interim event on 3 Mar 2027 (in person); final event in June or July 2027
+(the exact day was not published as of 7 Dec 2026). The phase periods below
 are the team's own planning.
 
 | INDIS phase | Period | Technical work | Checkpoint |
@@ -314,7 +387,7 @@ are the team's own planning.
 | Phase 3: MVP | 15 Feb to 30 Apr 2027 | End-to-end cloud MVP, personalization with consent, reduced offline mode (phrase matching, no on-device LLM) | C: MVP runs on real phones, 30 Apr 2027 |
 | Phase 4: Testing | 12 Apr to 28 May 2027 | User tests with adults (18+), comparison with the baseline | |
 | Iteration and finalization | 3 May to 30 Jun 2027 | Improvements, documentation, evaluation | D: final report, 30 Jun 2027 |
-| Final event | 16 Jul 2027, about 3 pm to 8 pm | Final pitch and demonstration of the evaluated prototype | |
+| Final event | June/July 2027, day not yet published | Final pitch and demonstration of the evaluated prototype | |
 
 The June 2027 target is a small, evaluated prototype, not a certified or
 mass-deployed medical device.
@@ -394,3 +467,7 @@ redistribution.
 **Ayush Diyundi** (`AyushDiyundioffi@gmail.com`)
 **Mira Holzer** (`m.holzer@posteo.de`)
 **Jonathan Jeschke** (`jeschke-j@web.de`)
+
+## Contributing
+
+See `CONTRIBUTING.md`: branch → short commit → pull request. No AI attribution in commits.
