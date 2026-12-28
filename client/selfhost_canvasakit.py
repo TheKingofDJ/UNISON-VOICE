@@ -1,10 +1,14 @@
-"""Post-build: (1) force the local canvaskit/ folder (no Google CDN),
+"""Post-build: (1) force the local canvaskit/ folder (no Google CDN) and keep
+the engine from fetching fonts for missing glyphs from fonts.gstatic.com,
 (2) inject the brand intro video into the web shell (muted, playsinline,
 once; reduced-motion and failures skip to the static Flutter splash).
 
 Flutter 3.50's buildConfig has no useLocalCanvasKit switch for `flutter build
 web`, so we rewrite the generated `_flutter.loader.load({...})` call to carry
-`canvasKitBaseUrl: "canvaskit/"`. Run after `flutter build web`.
+`canvasKitBaseUrl` and `fontFallbackBaseUrl`. The latter points at a folder
+that does not exist: a character our fonts lack (an emoji typed into the
+glossary) shows as a box instead of telling Google which one it is. Run after
+`flutter build web`.
 """
 import pathlib
 import re
@@ -17,7 +21,8 @@ if 'config: { canvasKitBaseUrl' in js:
     sys.exit(0)
 patched, n = re.subn(
     r"_flutter\.loader\.load\(\{",
-    '_flutter.loader.load({ config: { canvasKitBaseUrl: "canvaskit/" },',
+    '_flutter.loader.load({ config: { canvasKitBaseUrl: "canvaskit/", '
+    'fontFallbackBaseUrl: "fallback-fonts/" },',
     js,
     count=1,
 )
@@ -25,7 +30,7 @@ if n != 1:
     print("load( call not found")
     sys.exit(1)
 index.write_text(patched, encoding="utf-8")
-print("patched canvaskit -> local")
+print("patched canvaskit and font fallback -> local")
 
 # (2) intro video into the web shell.
 shell = pathlib.Path("build/web/index.html")
