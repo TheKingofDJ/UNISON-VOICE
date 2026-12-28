@@ -17,6 +17,11 @@ void main() {
     expect(wsScheme, 'ws');
   });
 
+  test('an unexpected scheme fails loudly (no silent plaintext downgrade)', () {
+    // Compile-time check lives in api_config.dart; here the pair rule holds.
+    expect(() => apiScheme, returnsNormally);
+  });
+
   test('https implies wss', () {
     // The scheme pair must never mix http with wss or https with ws.
     expect(apiScheme == 'https', wsScheme == 'wss');

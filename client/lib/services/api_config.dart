@@ -7,10 +7,21 @@ const apiHost = String.fromEnvironment(
   defaultValue: 'localhost:8000',
 );
 
-const apiScheme = String.fromEnvironment(
+const _schemeRaw = String.fromEnvironment(
   'UNISON_API_SCHEME',
   defaultValue: 'http',
 );
+
+/// Normalized once; anything but http/https fails loudly instead of
+/// silently downgrading an https deployment to plaintext.
+final apiScheme = () {
+  final s = _schemeRaw.trim().toLowerCase();
+  if (s != 'http' && s != 'https') {
+    throw ArgumentError(
+        'UNISON_API_SCHEME must be http or https, got: "$_schemeRaw"');
+  }
+  return s;
+}();
 
 final wsScheme = apiScheme == 'https' ? 'wss' : 'ws';
 
