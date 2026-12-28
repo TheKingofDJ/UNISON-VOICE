@@ -69,6 +69,9 @@ class ServiceRouter implements ServiceRouterProtocol {
 
   SpeechTranslationService? _active;
 
+  /// The cloud was tried for this turn and failed.
+  bool _cloudFailed = false;
+
   /// Records one frame into the shadow buffer and forwards it to the active
   /// engine while it streams (cloud frames flow DURING recording, not only
   /// after the button is released).
@@ -81,6 +84,7 @@ class ServiceRouter implements ServiceRouterProtocol {
   /// config (consent gate, connectivity check).
   @override
   Future<void> startSession({required bool cloudConsent}) async {
+    _cloudFailed = false;
     final online = cloudConsent && await _connectivity.isOnline();
     var selected = online ? _cloud : _offline;
     try {
@@ -89,6 +93,7 @@ class ServiceRouter implements ServiceRouterProtocol {
       // The cloud engine refused the session (server down): fall back to
       // offline for this session instead of failing the start.
       if (!identical(selected, _cloud)) rethrow;
+      _cloudFailed = true;
       selected = _offline;
       await selected.start(_configFor(selected));
     }
@@ -104,7 +109,11 @@ class ServiceRouter implements ServiceRouterProtocol {
 
   /// Completes the current utterance: cloud with ACK guard, offline fallback.
   Future<RoutedUtterance> completeUtterance({required bool cloudConsent}) async {
-    final online = cloudConsent && await _connectivity.isOnline();
+    // A session that runs offline has no cloud socket: asking the cloud would
+    // only cost the user the whole ACK timeout.
+    final online = cloudConsent &&
+        !identical(_active, _offline) &&
+        await _connectivity.isOnline();
     if (online) {
       final startedAt = DateTime.now();
       try {
@@ -118,11 +127,15 @@ class ServiceRouter implements ServiceRouterProtocol {
         // Server error, socket close or ACK timeout: fall back to offline
         // ONCE with the shadowed audio, and keep the offline engine for the
         // following synthesis (v2.1 §16).
+        _cloudFailed = true;
         _active = _offline;
       }
     }
     final offlineResult = await _runOffline();
-    return RoutedUtterance(result: offlineResult, source: UtteranceSource.offlineFallback);
+    return RoutedUtterance(
+      result: offlineResult,
+      source: _cloudFailed ? UtteranceSource.offlineFallback : UtteranceSource.offline,
+    );
   }
 
   /// Synthesis of a confirmed candidate via the active engine (v2.1 round trip).

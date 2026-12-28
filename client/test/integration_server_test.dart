@@ -20,9 +20,12 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:unison_voice/controller/talk_controller.dart';
+import 'package:unison_voice/services/audio_capture.dart';
 import 'package:unison_voice/services/auth_service.dart';
 import 'package:unison_voice/services/cloud_service.dart';
 import 'package:unison_voice/services/device_identity.dart';
+import 'package:unison_voice/services/latency_log.dart';
 import 'package:unison_voice/services/offline_service.dart';
 import 'package:unison_voice/services/phrase_matcher.dart';
 import 'package:unison_voice/services/service_router.dart';
@@ -406,6 +409,54 @@ void main() {
       expect(result.result.normalized, isNotEmpty);
       await router.close();
     });
+  });
+
+  group('latency report (Z-04)', () {
+    // More turns for real numbers: UNISON_LATENCY_TURNS=50 flutter test ...
+    final turns = int.parse(Platform.environment['UNISON_LATENCY_TURNS'] ?? '2');
+
+    test('measures whole turns online, offline and with the cloud down', () async {
+      final log = LatencyLog();
+      for (final (consent, port) in [(true, _port), (false, _port), (true, 1)]) {
+        for (var i = 0; i < turns; i++) {
+          final talk = TalkController(
+            router: ServiceRouter(
+              cloud: CloudSpeechTranslationService(
+                socket: WebSocketConnection(),
+                serverUri: () => Uri.parse('ws://127.0.0.1:$port/ws/translate'),
+              ),
+              offline: OfflineSpeechTranslationService(
+                matcher: PhraseMatcher(
+                    phrases: const ['Zwei Brötchen bitte'], vocabulary: const []),
+                tts: _SilentTts(),
+              ),
+              connectivity: _AlwaysOnline(),
+              ackTimeout: const Duration(seconds: 10),
+              deviceToken: 'f' * 64,
+            ),
+            cloudConsent: consent,
+            capture: SyntheticAudioCapture(),
+            latency: log,
+          );
+          await talk.startListening();
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          talk.stopListening();
+          await talk.resultFuture.timeout(const Duration(seconds: 12));
+          talk.dispose();
+          // The server allows 30 messages per 10 s and address.
+          if (consent) await Future<void>.delayed(const Duration(milliseconds: 1000));
+        }
+      }
+      final report = log.report();
+      // ignore: avoid_print
+      print('unison_latency ${jsonEncode(report)}');
+      for (final path in ['online', 'offline', 'cloud_failed_then_offline']) {
+        final group = report[path] as Map<String, Object?>;
+        expect(group['turns'], turns, reason: path);
+        expect(group['median_ms'], isA<int>());
+        expect(group['p95_ms'], greaterThanOrEqualTo(group['median_ms'] as int));
+      }
+    }, timeout: Timeout(Duration(seconds: 30 + turns * 10)));
   });
 
   group('account deletion', () {

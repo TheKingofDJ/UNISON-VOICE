@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import '../services/amplitude_endpointer.dart';
 import '../services/audio_capture.dart';
+import '../services/latency_log.dart';
 import 'output_mode.dart';
 import '../services/vad_endpoint.dart';
 
@@ -22,6 +23,7 @@ class TalkController extends ChangeNotifierBase {
     this.simulateError = false,
     AudioCapture? capture,
     this.endpointer,
+    this.latency,
   })  : _router = router,
         _cloudConsent = cloudConsent,
         _capture = capture;
@@ -33,6 +35,11 @@ class TalkController extends ChangeNotifierBase {
   /// Ends the utterance after the configured pause (Z-27); null leaves the
   /// end to the button alone. The button always works as well.
   final AmplitudeEndpointer? endpointer;
+
+  /// Collects the time from the detected end of speech to the shown result
+  /// (Z-04); null measures nothing.
+  final LatencyLog? latency;
+  final _sinceEndOfSpeech = Stopwatch();
 
   /// Real mic capture; null keeps the synthetic source (tests, web demo
   /// without microphone permission).
@@ -184,6 +191,9 @@ class TalkController extends ChangeNotifierBase {
   void stopListening() {
     if (_state != TalkState.listening) return;
     if (_capture != null && !_micOpen) return cancelListening(); // no audio yet
+    _sinceEndOfSpeech
+      ..reset()
+      ..start();
     _released = _shutdownCapture();
     _state = TalkState.processing;
     notifyListeners();
@@ -224,6 +234,7 @@ class TalkController extends ChangeNotifierBase {
       }
       _result = routed.result;
       _state = TalkState.result;
+      latency?.add(routed.source, _sinceEndOfSpeech.elapsed);
       _pending!.complete(_result!);
     } on Exception catch (e) {
       _state = TalkState.error;

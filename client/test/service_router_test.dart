@@ -37,6 +37,13 @@ class _FakeService implements SpeechTranslationService {
   Future<void> close() async {}
 }
 
+class _RefusingService extends _FakeService {
+  _RefusingService(super.name, {super.neverCompletes});
+
+  @override
+  Future<void> start(SessionConfig cfg) async => throw Exception('refused');
+}
+
 class _FakeConnectivity implements ConnectivityProbe {
   _FakeConnectivity(this.online);
   bool online;
@@ -86,6 +93,35 @@ void main() {
     await router.startSession(cloudConsent: true);
     expect(offline.started, 1);
     expect(cloud.started, 0);
+  });
+
+  test('an offline turn is not reported as a failed cloud turn', () async {
+    for (final (consent, online) in [(false, true), (true, false)]) {
+      final router = ServiceRouter(
+        cloud: _FakeService('cloud'),
+        offline: _FakeService('offline'),
+        connectivity: _FakeConnectivity(online),
+        ackTimeout: const Duration(milliseconds: 50),
+      );
+      await router.startSession(cloudConsent: consent);
+      final result = await router.completeUtterance(cloudConsent: consent);
+      expect(result.source, UtteranceSource.offline);
+    }
+  });
+
+  test('a cloud that refused the session is not asked again', () async {
+    final router = ServiceRouter(
+      cloud: _RefusingService('cloud', neverCompletes: true),
+      offline: _FakeService('offline'),
+      connectivity: _FakeConnectivity(true),
+      ackTimeout: const Duration(milliseconds: 50),
+    );
+    await router.startSession(cloudConsent: true);
+    router.recordFrame(Uint8List.fromList([1, 2, 3]));
+    final result = await router
+        .completeUtterance(cloudConsent: true)
+        .timeout(const Duration(seconds: 1)); // not the ACK timeout
+    expect(result.source, UtteranceSource.offlineFallback);
   });
 
   test('cloud timeout falls back to offline with the shadowed frames', () async {
