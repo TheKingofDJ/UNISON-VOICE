@@ -8,6 +8,8 @@ import 'audio_capture.dart';
 /// Real mic capture via the record package: 16 kHz mono s16le, AGC off
 /// (preserves soft vocal onsets), echo cancellation on, voice-recognition
 /// source on Android (Architecture v2.1 §4, compliance doc §Deliverable 4).
+/// On the web the package uses getUserMedia with the same constraints and an
+/// AudioWorklet from the app's own assets that resamples to 16 kHz.
 /// Device behaviour is verified in the device phase; the interface contract
 /// and the synthetic implementation carry the tests.
 class RecordAudioCapture implements AudioCapture {

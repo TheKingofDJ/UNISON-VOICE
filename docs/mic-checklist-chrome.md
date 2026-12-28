@@ -30,9 +30,8 @@ cloud consent — offline first.
       the app must NOT end the utterance (pause < 2,0 s).
 - [ ] Stay silent past 2,0 s → the utterance ends by itself (result appears).
 - [ ] Set Pausenlänge to 0,8 s and repeat: the utterance ends after ~0,8 s of
-      silence. (Interim amplitude endpointing; Silero VAD replaces it once
-      self-hosted — the `vad` package currently loads code from an external URL
-      and is blocked.)
+      silence. (Amplitude endpointing with a learned noise level. The `vad`
+      package loads code from an external URL and is blocked.)
 
 ## 4. Output modes (Settings → Ausgabemodus)
 

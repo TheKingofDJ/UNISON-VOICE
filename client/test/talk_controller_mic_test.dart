@@ -124,6 +124,89 @@ void main() {
     await controller.captureReleased;
     expect(controller.isCaptureStreamClosed, isTrue);
   });
+
+  group('button released while the permission prompt is still open', () {
+    late _PromptingCapture mic;
+    late TalkController controller;
+
+    setUp(() {
+      mic = _PromptingCapture();
+      controller = TalkController(
+          router: _FakeRouter(), cloudConsent: false, capture: mic);
+    });
+
+    test('granting it afterwards does not leave the mic on', () async {
+      unawaited(controller.startListening());
+      await pumpEventQueue();
+      controller.stopListening();
+      expect(controller.state, TalkState.idle,
+          reason: 'nothing was recorded, so there is nothing to process');
+      mic.grant();
+      await controller.captureReleased;
+      await pumpEventQueue();
+      expect(mic.open, isFalse);
+      expect(controller.state, TalkState.idle);
+    });
+
+    test('leaving the screen does not leave the mic on', () async {
+      unawaited(controller.startListening());
+      await pumpEventQueue();
+      controller.dispose();
+      mic.grant();
+      await pumpEventQueue();
+      expect(mic.open, isFalse);
+    });
+
+    test('denying it afterwards shows no late error', () async {
+      unawaited(controller.startListening());
+      await pumpEventQueue();
+      controller.stopListening();
+      mic.deny();
+      await pumpEventQueue();
+      expect(controller.state, TalkState.idle);
+    });
+
+    test('pressing again records normally', () async {
+      unawaited(controller.startListening());
+      await pumpEventQueue();
+      controller.stopListening();
+      unawaited(controller.startListening());
+      await pumpEventQueue();
+      mic.grant(); // the first press
+      await pumpEventQueue();
+      mic.grant(); // the second one
+      await pumpEventQueue();
+      expect(controller.state, TalkState.listening);
+      expect(mic.open, isTrue);
+      controller.stopListening();
+      await controller.captureReleased;
+      expect(mic.open, isFalse);
+    });
+  });
+}
+
+/// Opens only once the user answers the prompt; delivers a frame at once.
+class _PromptingCapture implements AudioCapture {
+  final _prompts = <Completer<void>>[];
+  bool open = false;
+
+  void grant() {
+    if (_prompts.isNotEmpty) _prompts.removeAt(0).complete();
+  }
+
+  void deny() => _prompts.removeAt(0).completeError(StateError('denied'));
+
+  @override
+  Future<void> start(void Function(Uint8List pcm) cb) async {
+    final prompt = Completer<void>();
+    _prompts.add(prompt);
+    await prompt.future;
+    open = true;
+    cb(Uint8List(3200));
+  }
+
+  @override
+  Future<void> stop() async => open = false;
 }
 
 class _FailingCapture implements AudioCapture {

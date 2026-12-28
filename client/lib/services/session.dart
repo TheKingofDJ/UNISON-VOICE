@@ -1,13 +1,11 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
-
 import '../controller/talk_controller.dart';
 import 'amplitude_endpointer.dart';
 import 'api_config.dart';
+import 'audio_capture.dart';
 import 'cloud_service.dart';
 import 'connectivity.dart';
 import 'offline_service.dart';
 import 'phrase_matcher.dart';
-import 'audio_capture.dart';
 import 'record_capture.dart';
 import 'service_router.dart';
 import 'system_voice_tts.dart';
@@ -21,6 +19,7 @@ TalkController defaultTalkController({
   List<String> glossary = const [],
   List<Map<String, String>> correctionPairs = const [],
   int pauseMs = 1200,
+  AudioCapture? capture,
 }) {
   final cloud = CloudSpeechTranslationService(
     socket: WebSocketConnection(),
@@ -47,14 +46,10 @@ TalkController defaultTalkController({
     correctionPairs: correctionPairs,
     endpointerPauseMs: pauseMs,
   );
-  // Mic capture per platform: the record package has no web implementation,
-  // so the browser keeps the synthetic source until the getUserMedia capture
-  // lands (handover task 7c). Mobile uses the real microphone.
-  final AudioCapture capture = kIsWeb ? SyntheticAudioCapture() : RecordAudioCapture();
   return TalkController(
     router: router,
     cloudConsent: cloudConsent,
-    capture: capture,
+    capture: capture ?? RecordAudioCapture(),
     endpointer: AmplitudeEndpointer(pauseMs: router.endpointerPauseMs),
   );
 }

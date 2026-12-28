@@ -1,15 +1,14 @@
 import 'dart:typed_data';
 
 /// Mic capture abstraction (16 kHz mono s16le, AGC off, echo cancel on).
-/// The real implementation uses the record package; tests and the web demo
-/// use the synthetic source. Silero VAD endpointing sits on top of this
-/// interface (device-phase work, see docs/plugging-in-models.md).
+/// The real implementation uses the record package on every platform; tests
+/// use the synthetic source.
 abstract interface class AudioCapture {
   Future<void> start(void Function(Uint8List pcm) onFrame);
   Future<void> stop();
 }
 
-/// Synthetic capture used by tests and the web demo: emits a few frames so
+/// Synthetic capture used by tests: emits a few frames so
 /// the whole pipeline can run without a microphone.
 class SyntheticAudioCapture implements AudioCapture {
   @override

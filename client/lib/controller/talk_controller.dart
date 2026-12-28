@@ -45,6 +45,14 @@ class TalkController extends ChangeNotifierBase {
   AudioCapture? _activeCapture;
   StreamController<Uint8List>? _captureSink;
 
+  /// The mic start in progress. It can wait on a permission prompt for as
+  /// long as the user likes, so the turn may be over before the mic opens.
+  Future<void>? _opening;
+  bool _micOpen = false;
+
+  /// Changes whenever a turn starts or ends.
+  int _turn = 0;
+
   /// Test hook: the bridge stream from the mic is closed after a stop.
   bool get isCaptureStreamClosed => _captureSink == null || _captureSink!.isClosed;
 
@@ -87,10 +95,15 @@ class TalkController extends ChangeNotifierBase {
 
   Future<void> startListening() async {
     if (_state == TalkState.listening) return;
+    final previousRelease = _released;
+    final turn = ++_turn;
     _state = TalkState.listening;
     notifyListeners();
     try {
+      await previousRelease;
+      if (turn != _turn) return;
       await _router.startSession(cloudConsent: _cloudConsent);
+      if (turn != _turn) return; // released meanwhile: never open the mic
 
       final capture = _capture;
       if (capture != null) {
@@ -99,7 +112,11 @@ class TalkController extends ChangeNotifierBase {
         _activeCapture = capture;
         final sink = StreamController<Uint8List>();
         _captureSink = sink;
-        await capture.start(sink.add);
+        await (_opening = capture.start((frame) {
+          if (!sink.isClosed) sink.add(frame);
+        }));
+        if (turn != _turn) return; // _shutdownCapture closes it again
+        _micOpen = true;
         endpointer?.reset();
         _captureSub = sink.stream.listen((frame) {
           _router.recordFrame(frame);
@@ -124,10 +141,11 @@ class TalkController extends ChangeNotifierBase {
       }));
       }
     } on Object {
+      if (turn != _turn) return; // the turn is over: nothing to report
       // Start failed (permission, session): release whatever opened and
       // surface the error state — never leave the mic half-started. No
       // rethrow: the UI already shows the error state.
-      await _shutdownCapture();
+      await (_released = _shutdownCapture());
       _state = TalkState.error;
       notifyListeners();
     }
@@ -136,6 +154,10 @@ class TalkController extends ChangeNotifierBase {
   /// Stops and releases the mic, closes the bridge stream. Safe to call
   /// from any state.
   Future<void> _shutdownCapture() async {
+    _turn++;
+    _micOpen = false;
+    final opening = _opening;
+    _opening = null;
     for (final timer in _frameTimerDisposers) {
       timer.cancel();
     }
@@ -149,6 +171,11 @@ class TalkController extends ChangeNotifierBase {
     if (sink != null) unawaited(sink.close());
     final capture = _activeCapture;
     _activeCapture = null;
+    try {
+      await opening; // a mic that opens late must still be closed
+    } on Object {
+      // it never opened
+    }
     await capture?.stop();
   }
 
@@ -156,6 +183,7 @@ class TalkController extends ChangeNotifierBase {
   /// a second trigger (button + long-press end) must not restart processing.
   void stopListening() {
     if (_state != TalkState.listening) return;
+    if (_capture != null && !_micOpen) return cancelListening(); // no audio yet
     _released = _shutdownCapture();
     _state = TalkState.processing;
     notifyListeners();

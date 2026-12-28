@@ -20,6 +20,7 @@ import 'services/training_sample.dart';
 import 'services/auth_service.dart';
 import 'app_settings.dart';
 import 'services/api_config.dart' show apiBaseUrl;
+import 'services/audio_capture.dart';
 import 'services/device_identity.dart';
 import 'services/session.dart';
 import 'services/wav_player.dart';
@@ -38,12 +39,15 @@ import 'ui/talk_screen.dart';
 /// Flutter (no reload, no state loss) and every non-Talk screen has a
 /// visible back button.
 class AppScope extends StatefulWidget {
-  const AppScope({super.key, this.store, this.consent, this.locale, this.player});
+  const AppScope({super.key, this.store, this.consent, this.locale, this.player, this.capture});
 
   final LocalStore? store;
   final ConsentController? consent;
   final LocaleController? locale;
   final WavPlayer? player;
+
+  /// Injectable for tests; null uses the real microphone.
+  final AudioCapture? capture;
 
   @override
   State<AppScope> createState() => _AppScopeState();
@@ -387,6 +391,7 @@ class _AppScopeState extends State<AppScope> {
       glossary: terms,
       correctionPairs: pairs,
       pauseMs: pauseMs.round(),
+      capture: widget.capture,
     );
     controller.outputMode = outputModeFromName(await store.setting(keyOutputMode));
     _activeTalk = controller;

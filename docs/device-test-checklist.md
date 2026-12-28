@@ -18,8 +18,8 @@ line with the device model and OS version.
 ## 2. Pause detection (end-of-speech)
 
 - [ ] Settings → Pausenlänge 2,0 s: speak, pause 1,5 s while holding → the
-      utterance does NOT end; pause past 2,0 s → it ends (interim amplitude
-      endpointing; Silero VAD replaces it once self-hosted).
+      utterance does NOT end; pause past 2,0 s → it ends (amplitude endpointing
+      with a learned noise level; also try it in a noisy room).
 - [ ] Pausenlänge 0,8 s: the utterance ends after ~0,8 s of silence.
 - [ ] Tap-to-send: a quick tap starts, a second tap ends — independent of pauses.
 
@@ -63,6 +63,31 @@ line with the device model and OS version.
 - [ ] The training-sample DB is encrypted at rest: pull the DB file via
       `adb backup`/device file explorer and verify it is not plaintext SQLite
       (header must not read "SQLite format 3").
+
+## Browser results (28.12.2026, `feature/web-mic`)
+
+Automated run of the release web build in headless Edge 159 on Windows with a
+**fake microphone** (synthetic tone, no voice). "Released" means the browser's
+audio track reports `ended`. The recording indicator itself is not visible in a
+headless browser: look at it once in Chrome with `docs/mic-checklist-chrome.md`.
+
+| Check | Result |
+|---|---|
+| Mic not requested before the first press (launch, onboarding, Home, Talk) | pass |
+| Permission denied → error state with "Erneut versuchen", no mic opened | pass |
+| Mic released after Stopp | pass |
+| Mic released after leaving the Talk screen | pass |
+| Mic released when the button is let go while the permission prompt is open | pass (back to idle, late mic closed) |
+| Turn ends by itself after the pause (default 1,2 s) and the mic is released | pass |
+| Requested settings: 16 kHz, mono, auto gain off, echo cancellation on | pass |
+| Cloud path: audio reaches the server, result appears | pass |
+
+Still open: real voice, real microphones, background noise, the visible
+recording indicator, and sections 1–6 above on phones.
+
+The first audio frame arrived 0,7–2,6 s after the mic started, on a busy laptop
+with a fake device. The screen already says "Ich höre zu …" by then, so words
+spoken in that gap are lost. Measure it on real devices.
 
 ## Notes
 

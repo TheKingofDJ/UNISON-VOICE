@@ -6,6 +6,7 @@ import 'package:unison_voice/app_router.dart';
 import 'package:unison_voice/controller/output_mode.dart';
 import 'package:unison_voice/controller/consent_controller.dart';
 import 'package:unison_voice/controller/locale_controller.dart';
+import 'package:unison_voice/services/audio_capture.dart';
 import 'package:unison_voice/services/local_store.dart';
 
 /// End-to-end: the stored output_mode must reach the TalkController through
@@ -30,7 +31,11 @@ void main() {
   Future<void> openSettingsAndPick(WidgetTester tester, String modeLabel) async {
     final locale = LocaleController(store!);
     await locale.setLanguage('de');
-    await tester.pumpWidget(AppScope(store: store, consent: consent, locale: locale));
+    await tester.pumpWidget(AppScope(
+        store: store,
+        consent: consent,
+        locale: locale,
+        capture: SyntheticAudioCapture()));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
@@ -46,10 +51,14 @@ void main() {
     // Talk screen: a long press is a full hold-and-release — the utterance
     // ends on release and the routed result appears.
     // Manual hold: tester.longPress waits exactly at the long-press deadline
-    // and the recognizer never fires; 600 ms reliably crosses it.
+    // and the recognizer never fires; 600 ms reliably crosses it. The hold
+    // goes on until the mic is open — released earlier, there is no audio.
     final mic = find.textContaining('Halten zum Sprechen').last;
     final gesture = await tester.startGesture(tester.getCenter(mic));
     await tester.pump(const Duration(milliseconds: 600));
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     await gesture.up();
     // Advance fake time: frame timers, then the connectivity-probe timeout
     // (a timer, not a frame — pumpAndSettle alone would exit before it).
