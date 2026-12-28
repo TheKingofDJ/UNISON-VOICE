@@ -40,6 +40,8 @@ The current project documents are in [`docs/`](docs/):
 | [Requirements analysis (Anforderungsanalyse)](docs/Unison_Voice_Anforderungsanalyse_v1.1.pdf) | 1.1, 07.12.2026 | German |
 | [Architecture, risks and plan of action](docs/Unison_Voice_Architektur_v2.1.pdf) | 2.1, 07.12.2026 | English |
 | [Consistency check (Konsistenzprüfung)](docs/Unison_Voice_Konsistenzpruefung_2026-12-07.pdf) | 07.12.2026 | German |
+| [Concept statement for INDIS (draft)](docs/Unison_Voice_Concept_Statement_INDIS_v1.0.pdf) | 1.0, 08.12.2026 | German |
+| [Concept statement for project partners (draft)](docs/Unison_Voice_Concept_Statement_Partner_v1.0.pdf) | 1.0, 08.12.2026 | German |
 
 Where this README and the intended purpose differ, the intended purpose
 applies.
@@ -100,8 +102,8 @@ The project depends on collaboration with:
   solutions.
 
 We are actively reaching out to organizations and professionals who work with
-these communities. The challenge contact listed in the source brief is
-**Dr. Marcella Rosenberger**.
+these communities. Our INDIS coach is **Prof. Dr.-Ing. Harald Mandel**. The
+challenge contact listed in the source brief is **Dr. Marcella Rosenberger**.
 
 ## Proposed product concept
 
@@ -300,8 +302,8 @@ personal liability.
 Official INDIS dates (INDIS session 1, 20 Oct 2026): kick-off 9 to 11 Oct 2026;
 online sessions on 20 Oct and 8 Dec 2026 and on 19 Jan, 16 Feb, 16 Mar,
 20 Apr and 15 Jun 2027; in-person deep dives on 25 Nov 2026 and 11 May 2027;
-interim event on 3 Mar 2027 (in person); final event in June or July 2027
-(the exact day was not published as of 7 Dec 2026). The phase periods below
+interim event on 3 Mar 2027 (in person); final event on 16 Jul 2027, about
+3 pm to 8 pm (as of 8 Dec 2026). The phase periods below
 are the team's own planning.
 
 | INDIS phase | Period | Technical work | Checkpoint |
@@ -312,7 +314,7 @@ are the team's own planning.
 | Phase 3: MVP | 15 Feb to 30 Apr 2027 | End-to-end cloud MVP, personalization with consent, reduced offline mode (phrase matching, no on-device LLM) | C: MVP runs on real phones, 30 Apr 2027 |
 | Phase 4: Testing | 12 Apr to 28 May 2027 | User tests with adults (18+), comparison with the baseline | |
 | Iteration and finalization | 3 May to 30 Jun 2027 | Improvements, documentation, evaluation | D: final report, 30 Jun 2027 |
-| Final event | June/July 2027, day not yet published | Final pitch and demonstration of the evaluated prototype | |
+| Final event | 16 Jul 2027, about 3 pm to 8 pm | Final pitch and demonstration of the evaluated prototype | |
 
 The June 2027 target is a small, evaluated prototype, not a certified or
 mass-deployed medical device.

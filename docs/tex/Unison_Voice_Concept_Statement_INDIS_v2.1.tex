@@ -1,0 +1,49 @@
+% Concept Statement nach der INDIS-Vorlage, Fassung für INDIS und Coach (Abgabe bis 23.12.2026 an indis@dhbw.de)
+% Fassung 2.1 vom 22.12.2026. Grundlage: Entwurf 1.0 (08.12.2026), Feedback von Harald Mandel (Call 14.12.2026),
+% Zhales Entwurf v2.0 (docs/Unison_Voice_Concept_Statement_INDIS_Zhale.pdf, 22.12.2026),
+% Anforderungsanalyse v1.1, Zweckbestimmung v1.0.1 (Abschnitt 8: Aussagen nach außen, daher kein „Echtzeit“).
+% Team-Abschnitt: Unison_Voice_Concept_Statement_Team.tex (gemeinsam mit der Partner-Fassung).
+% Übersetzen im Ordner docs/tex:  lualatex Unison_Voice_Concept_Statement_INDIS_v2.1.tex  (zweimal)
+\documentclass[a4paper]{article}
+\usepackage{uvconcept}
+\hypersetup{pdftitle={Unison Voice · Concept Statement (INDIS)},
+  pdfauthor={Zhale Daud, Mira Holzer, Ayush Diyundi, Jonathan Jeschke},
+  pdfsubject={Concept Statement nach der INDIS-Vorlage}}
+\uvfooter{Unison Voice \enspace·\enspace Concept Statement \enspace·\enspace Fassung 2.1 vom 22.12.2026 \enspace·\enspace Vorlage: DHBW INDIS}
+
+\begin{document}
+
+\cshead{Unison Voice}{Challenge „AI Translates Unique Voices“\\INDIS 2026/27 · SDG 3 und 10}
+
+\begin{cslead}
+Sagen Sie dreimal schnell: \emph{„Brautkleid bleibt Brautkleid und Blaukraut bleibt Blaukraut.“}\\
+So wie Sie wahrscheinlich gerade über diesen Satz, stolpern Menschen mit motorischen Sprechstörungen über ganz alltägliche Sätze: beim Bäcker, am Telefon, in der Arztpraxis.\par
+\textbf{Wie spricht man für sich selbst, wenn der Mund nicht mehr so will wie der Kopf?}\par
+\textbf{Unison Voice} ist eine KI-App in Entwicklung. Sie lernt die persönliche Aussprache kennen und macht die eigenen Worte direkt im Gespräch als Text und Stimme verständlich. Was gesagt wird, entscheidet die Person selbst.
+\end{cslead}
+
+\csfrage{Welches Problem/welche Bedürfnisse adressieren wir?}
+
+\cskern{Menschen mit Dysarthrie oder Sprechapraxie wissen genau, was sie sagen wollen. Im Gespräch verstehen Fremde sie trotzdem oft nicht.}
+\begin{itemize}
+\item Mehrere Hunderttausend Erwachsene in Deutschland\footnote{Schätzungen zufolge haben in Deutschland mehr als 380.000 Menschen eine Dysarthrie. Staiger, A. (2015): Dysarthrie: Klinische Formen – Klinische Diagnostik. \emph{Sprache · Stimme · Gehör} 39(4), S.~170. \href{https://doi.org/10.1055/s-0041-105525}{doi:10.1055/s-0041-105525}}, vor allem nach einem Schlaganfall oder bei Parkinson, MS und ALS.
+\item Folgen: Nachfragen\cspfeil Scham\cspfeil Rückzug\cspfeil Resignation. Oft spricht die Begleitperson für sie.
+\item Bedarf: im laufenden Gespräch verstanden werden und selbst bestimmen, was gesagt wird.
+\end{itemize}
+
+\csfrage{Welche Zielgruppe/n haben wir?}
+
+\cskern{Erwachsene ab 18 mit motorischen Sprechstörungen (Dysarthrie, Sprechapraxie), die im deutschsprachigen Alltag sprechen.}
+Zum Beispiel unsere Persona Lena, 38, nach einem Schlaganfall: \emph{„Meine Gedanken sind klar. Nur meine Worte kommen anders an.“} Mitgedacht: Gesprächspartner:innen, Angehörige, Logopäd:innen. Nicht im Fokus: Aphasie, Stottern, Kinder.
+
+\csfrage{Welche ähnlichen Lösungen gibt es?}
+
+Bestehende Lösungen decken nur Teile ab: Google Project Relate gibt es nur auf Englisch, Voiceitt erkennt nur vorher trainierte Phrasen, Apple-Bedienungshilfen steuern Geräte statt Gespräche, und die KIT-Forschungs-App ist auf eine Person zugeschnitten und läuft nur online.
+
+\begin{csvergleich}{}
+Unison Voice & \textbf{Deutsch, spontane Sätze, für viele Menschen, und die Person prüft vor der Ausgabe} \\
+\end{csvergleich}
+
+\input{Unison_Voice_Concept_Statement_Team}
+
+\end{document}

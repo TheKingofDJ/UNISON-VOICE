@@ -1,0 +1,131 @@
+% uvconcept.sty -- Concept Statement nach der INDIS-Vorlage (Session 3, 08.12.2026)
+% im Hausstil von Unison Voice (unisonvoice.sty).
+%
+% Vorgaben der INDIS-Vorlage: eine DIN-A4-Seite, DHBW-INDIS-Logo oben rechts,
+% Überschrift „Concept Statement“, Projektname, Bild und die vier Leitfragen
+% der Vorlage als Abschnitte (in Anlehnung an Barringer/Ireland 2019).
+%
+% Bild: img/unison_voice_logo_v2.pdf, erzeugt aus logo_v2.svg (Repo-Wurzel)
+% über den Druck nach PDF in Microsoft Edge, damit der Farbverlauf erhalten bleibt.
+%
+% Benutzung:
+%   \documentclass[a4paper]{article}
+%   \usepackage{uvconcept}
+%   \uvfooter{...}
+%   \begin{document}
+%   \cshead{Projektname}{Unterzeile}
+%   \begin{cslead} Leitfrage und Lösungsversprechen \end{cslead}
+%   \csfrage{Welches Problem/welche Bedürfnisse adressieren wir?} ...
+% Übersetzen im Ordner docs/tex: lualatex datei.tex (zweimal)
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{uvconcept}[2026/12/08 Unison Voice Concept Statement (INDIS-Vorlage)]
+
+\RequirePackage{unisonvoice}
+\RequirePackage{graphicx}
+\graphicspath{{img/}}
+
+\geometry{left=20mm,right=20mm,top=12mm,bottom=18mm,footskip=8mm}
+\renewcommand\normalsize{\fontsize{10pt}{13.4pt}\selectfont}
+\renewcommand\uvcorefont{\fontsize{10.6pt}{14.4pt}\selectfont}
+\setlength{\parskip}{4pt}
+\titleformat{\section}{\fontsize{12pt}{14.5pt}\selectfont\bfseries\color{uvnavy}}{}{0pt}{}
+\titlespacing*{\section}{0pt}{7pt}{1pt}
+\setlist{nosep,itemsep=2pt,topsep=2pt,leftmargin=12pt}
+
+% Platzhalter, die das Team noch füllen muss (vor der Abgabe entfernen)
+\definecolor{uvtodo}{HTML}{C0392B}
+\newcommand\platzhalter[1]{\mbox{\color{uvtodo}\bfseries[#1]}}
+
+% Einstieg: Leitfrage und Lösungsversprechen
+\newtcolorbox{cslead}{enhanced,frame hidden,sharp corners,boxrule=0pt,
+  colback=uvlight,borderline west={3pt}{0pt}{uvblue},
+  left=10pt,right=10pt,top=6pt,bottom=6pt,before skip=6pt,after skip=2pt,
+  fontupper=\uvcorefont,before upper={\setlength{\parskip}{4pt}\RaggedRight\hyphenpenalty=10000\exhyphenpenalty=10000}}
+
+% Kopf nach der Vorlage: DHBW-INDIS-Logo oben rechts,
+% darunter Titel und Projektname links, Projektlogo rechts.
+\newcommand\cshead[2]{%
+  \noindent\hfill\includegraphics[width=24mm]{dhbw_indis_logo}\par\vspace{-5mm}
+  \noindent
+  \begin{minipage}[c]{0.60\textwidth}
+    {\fontsize{9pt}{11pt}\selectfont\bfseries\color{uvblue}CONCEPT STATEMENT\par}\vspace{3pt}%
+    {\fontsize{24pt}{28pt}\selectfont\bfseries\color{uvnavy}#1\par}\vspace{3pt}%
+    {\fontsize{10pt}{13pt}\selectfont\color{uvteal}#2\par}%
+  \end{minipage}\hfill
+  \begin{minipage}[c]{0.34\textwidth}\raggedleft
+    \includegraphics[width=40mm]{unison_voice_logo_v2}%
+  \end{minipage}\par
+}
+
+% Leitfrage der Vorlage als Abschnittsüberschrift
+\newcommand\csfrage[1]{\section*{#1}}
+
+% Kernaussage eines Abschnitts
+\newcommand\cskern[1]{{\bfseries\color{uvnavy}\hyphenpenalty=10000\exhyphenpenalty=10000 #1\par}}
+
+% Vergleichstabelle: Lösung und Grenze; letzte Zeile = Unison Voice
+\NewTblrEnviron{csvergleich}
+\SetTblrInner[csvergleich]{colspec={Q[44mm,l]X[l]},
+  cells={font=\uvtablefont,valign=t},
+  column{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  hline{2-Z}={0.5pt,uvrule},rowsep=2.5pt,colsep=4pt,
+  row{Z}={bg=uvlight}}
+\SetTblrOuter[csvergleich]{presep=2pt,postsep=2pt}
+
+% Teamraster: vier Spalten auf hellem Grund
+\NewTblrEnviron{csteam}
+\SetTblrInner[csteam]{colspec={X[l]X[l]X[l]X[l]},
+  cells={font=\uvtablefont,valign=t,bg=uvlight},
+  row{1}={font=\uvtablefont\bfseries,fg=uvnavy},
+  vlines={3pt,white},colsep=6pt,rowsep=2.5pt}
+\SetTblrOuter[csteam]{presep=4pt,postsep=4pt}
+% Standort und Rolle in den Teamkarten
+\newcommand\csort[1]{{\color{uvteal}#1}}
+\newcommand\csrolle[1]{{\color{uvblue}\bfseries#1}}
+
+% ---------- Teamkarten mit Profil-Icon (ab Fassung 2.1, nach Zhales Entwurf v2.0) ----------
+% Profil-Icon: Kreis mit Verlauf Navy -> Blau, weißer Ring, helle Silhouette
+\definecolor{uvavatar}{HTML}{EEF5F8}
+\newcommand\csavatar{%
+  \begin{tikzpicture}[baseline=(c.center)]
+    \coordinate (c) at (0,0);
+    \fill[white] (0,0) circle (5.6mm);
+    \draw[uvrule,line width=0.6pt] (0,0) circle (5.6mm);
+    \begin{scope}
+      \clip (0,0) circle (4.9mm);
+      \shade[top color=uvnavy,bottom color=uvblue,shading angle=35]
+        (-5mm,-5mm) rectangle (5mm,5mm);
+      \fill[uvavatar] (0,1.25mm) circle (1.75mm);
+      \fill[uvavatar] (-3.3mm,-3.9mm) arc[start angle=180,end angle=0,radius=3.3mm] -- cycle;
+    \end{scope}
+  \end{tikzpicture}}
+
+% Eine Karte: \csperson{Name}{Studiengang}{Standort}{Rolle}
+% Studiengang und Standort stehen in einem Feld fester Höhe (3 Zeilen),
+% damit die Rollen aller Karten auf einer Linie liegen.
+\newcommand\csperson[4]{%
+  \begin{tcolorbox}[enhanced,frame hidden,boxrule=0pt,arc=3mm,colback=uvlight,
+    left=2pt,right=2pt,top=5pt,bottom=5pt,halign=center,fontupper=\uvtablefont]
+    \csavatar\par\vspace{4pt}
+    {\fontsize{9.4pt}{12pt}\selectfont\bfseries\color{uvnavy}#1\par}\vspace{1pt}
+    \parbox[t][3\baselineskip][t]{\linewidth}{\centering#2\\\csort{#3}}\par\vspace{2pt}
+    \csrolle{#4}%
+  \end{tcolorbox}}
+
+% Raster mit vier gleich hohen Karten
+\tcbuselibrary{raster}
+\newenvironment{csteamkarten}
+  {\par\vspace{5pt}\begin{tcbraster}[raster columns=4,raster equal height,
+    raster column skip=2.5mm,raster before skip=0pt,raster after skip=2pt]}
+  {\end{tcbraster}\par}
+
+% ---------- Fußnote (Quellenangabe) ----------
+\renewcommand\@makefnmark{\hbox{\textsuperscript{\color{uvblue}\bfseries\@thefnmark}}}
+\renewcommand\@makefntext[1]{\noindent\hbox{\textsuperscript{\color{uvblue}\bfseries\@thefnmark}}\,{\fontsize{7.6pt}{9.6pt}\selectfont\color{uvteal}#1}}
+\renewcommand\footnoterule{\vspace*{-3pt}{\color{uvrule}\hrule width\textwidth height 0.5pt}\vspace*{3pt}}
+\setlength{\skip\footins}{8pt}
+
+% Pfeil für die Folgenkette: Nachfragen\cspfeil Scham\cspfeil ...
+\newcommand\cspfeil{\,{\color{uvblue}\textbf{→}}\,}
+
+\endinput
