@@ -17,9 +17,10 @@ communicated.
 ## Current status: research and concept phase
 
 We are **in the research and concept phase** of the DHBW INDIS challenge
-(INDIS phase 2, until 31 January 2027). There is no code yet. We are not
-presenting a finished medical product or a validated speech model. Our
-immediate priorities are:
+(INDIS phase 2, until 31 January 2027). The repository contains a running
+app and server, but with **fake AI services**: it does not recognise real
+speech yet. We are not presenting a finished medical product or a validated
+speech model. Our immediate priorities are:
 
 - interviewing affected adults, relatives and speech and language therapists;
 - turning the requirements analysis into a system architecture and a click
@@ -48,8 +49,8 @@ The current project documents are in [`docs/`](docs/):
 | [Requirements analysis (Anforderungsanalyse)](docs/Unison_Voice_Anforderungsanalyse_v1.1.pdf) | 1.1, 07.12.2026 | German |
 | [Architecture, risks and plan of action](docs/Unison_Voice_Architektur_v2.1.pdf) | 2.1, 07.12.2026 | English |
 | [Consistency check (Konsistenzprüfung)](docs/Unison_Voice_Konsistenzpruefung_2026-12-07.pdf) | 07.12.2026 | German |
-| [Concept statement for INDIS (draft)](docs/Unison_Voice_Concept_Statement_INDIS_v1.0.pdf) | 1.0, 08.12.2026 | German |
-| [Concept statement for project partners (draft)](docs/Unison_Voice_Concept_Statement_Partner_v1.0.pdf) | 1.0, 08.12.2026 | German |
+| [Concept statement for INDIS (draft)](docs/Unison_Voice_Concept_Statement_INDIS_v2.1.pdf) | 2.1, 22.12.2026 | German |
+| [Concept statement for project partners (draft)](docs/Unison_Voice_Concept_Statement_Partner_v2.1.pdf) | 2.1, 22.12.2026 | German |
 
 Where this README and the intended purpose differ, the intended purpose
 applies.
@@ -116,8 +117,8 @@ these communities. The challenge contact listed in the source brief is
 ## Repository layout
 
 ```
-client/              Flutter app (iOS/Android)
-server/              FastAPI backend with fake ASR/normalizer/TTS
+client/              Flutter app (iOS, Android, web)
+server/              FastAPI backend: accounts, consent sync, fake ASR/normalizer/TTS
 docs/                source documents and contracts (PDFs tracked by the team)
 brand/               logo assets (local only, not committed)
 docker-compose.yml   cpu profile (fakes) / gpu profile (Architecture v3, reference)
@@ -135,14 +136,20 @@ Or without Docker:
 ```bash
 cd server
 python -m venv .venv && . .venv/Scripts/activate   # Windows Git Bash
-pip install -r requirements.txt
-python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log
+pip install -r requirements.lock.txt
+python -m uvicorn app.main:app --port 8000 --no-access-log
+python create_local_admin.py   # first admin and a test user; prints passwords once
 ```
 
-Run the server test suite:
+Settings come from environment variables or `server/.env` (template:
+`server/.env.example`). `docker-compose.yml` does not read `server/.env`, so a
+`DEVICE_TOKEN` set there has no effect in the container.
+
+Run the server test suite. `DEVICE_TOKEN` must be empty for it, otherwise the
+protocol tests fail:
 
 ```bash
-cd server && python -m pytest
+cd server && DEVICE_TOKEN= python -m pytest tests -q
 ```
 
 ## Client
@@ -150,33 +157,112 @@ cd server && python -m pytest
 ```bash
 cd client
 flutter pub get
-flutter test
+flutter test --exclude-tags integration
+UNISON_PYTHON=../server/.venv/Scripts/python flutter test test/integration_server_test.dart
 flutter run
 ```
 
-The app talks to `ws://localhost:8000/ws/translate` in development.
+The integration tests start their own server; `UNISON_PYTHON` is the Python
+that has the server packages.
+
+In the browser:
+
+```bash
+flutter build web && python selfhost_canvasakit.py && python spa_server.py
+# then: http://localhost:8100
+```
+
+`selfhost_canvasakit.py` is not optional: without it the page loads parts from
+Google servers. The app talks to `localhost:8000`; change that with
+`--dart-define=UNISON_API_HOST=host:port`. The server accepts browsers from
+`localhost:8100` only; list other origins in `UNISON_ALLOWED_ORIGINS`.
+
+### How the app behaves today
+
+- **First visit on the web:** `/login` → `/about` → `/consent` → home. An
+  account is optional. Phones start with the consent screen.
+- **Consent:** every switch starts off. Without cloud consent all processing
+  stays on the device. Signed-in users get their choices back from the server.
+  If those cannot be loaded, a banner asks for a review; consent is never
+  assumed.
+- **Speaking:** hold the button (or activate it with a screen reader). The turn
+  ends when the button is released or after the configured pause. The
+  microphone is open only during a turn, in the browser as well.
+- **Settings in effect:** output mode, pause length (0.8–2.0 s, default 1.2 s),
+  text size, reduced motion, language. Glossary terms and released correction
+  pairs are sent along in cloud sessions.
+- **Cloud and offline:** without an answer from the cloud in time, the same
+  recording is processed on the device. The limit adapts to the server: three
+  times the median answer time, at least 2 s and at most 10 s; 10 s before the
+  first measurement.
+- **Storage:** encrypted database on phones. In the browser only memory:
+  reloading the page clears glossary and settings.
+
+## Accounts
+
+Sign-up needs an invitation code from an admin. Accounts hold a username, a
+password hash (Argon2id) and the consent choices, but no audio, transcripts or
+glossary.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /auth/signup`, `/auth/login`, `/auth/logout`, `/auth/reset` | account session: HttpOnly cookie in browsers, `X-Session-Token` header in the phone app |
+| `GET /auth/me` | who is signed in |
+| `GET`, `PUT /auth/consents` | consent choices of the account |
+| `POST /auth/ws-ticket` | ticket for one WebSocket connection |
+| `POST /auth/totp`, `POST /auth/me/delete` | second factor for admins; delete the own account |
+| `/admin/*` | invitations, users, audit log; admins with a second factor only |
+
+A session ends after 12 h without use and after 7 days at the latest. Logging
+out while offline takes effect on the device at once; the server session is
+revoked on the next contact. Deleting the account also deletes the local
+databases, recordings and keys.
 
 ## WebSocket protocol (`/ws/translate`)
 
+Signed-in clients connect with `?ticket=…` from `POST /auth/ws-ticket`. A
+ticket works once, for 30 s, and only while its session is live. A bad ticket
+closes the connection with **4001**. Without an account there is no ticket, and
+the `device_token` in `session_start` identifies the device instead.
+
 1. `session_start` — `{device_token, cloud_consent: true, language, glossary[], correction_pairs[]}`
-   → `session_ready` `{session_id}`. Missing/invalid token → close **4001**;
-   missing consent → close **4003**; message flood → close **4008**.
-2. Binary frames: 16 kHz mono s16le PCM, 100–200 ms each, max 30 s / 960 000 bytes total.
+   → `session_ready` `{session_id}`. Neither ticket nor valid device token →
+   close **4001**; missing consent → close **4003**; message flood → close **4008**.
+2. Binary frames: 16 kHz mono s16le PCM in short pieces, max 30 s / 960 000 bytes total.
 3. `utterance_end` → `transcript_result`
-   `{raw, normalized, candidates[≤3], confidence, has_prefetched_audio, latency_ms}`
-   followed by the pre-fetched candidate-1 WAV (held silently on the client; played
-   only after the user confirms — EU AI Act Art. 14 human oversight).
-4. `synthesize` `{text}` (fallback for candidates 2/3) → binary WAV → `tts_end`.
+   `{raw, normalized, candidates[≤3], confidence, latency_ms}`. No audio is
+   prepared or sent at this point.
+4. `synthesize` `{text}`, sent when the user confirms a sentence (in mode 1 right
+   after the result) → binary WAV → `tts_end`.
 
 ## Deployment notes (before any real pilot)
 
 - TLS 1.3 (`wss://`) only, reverse proxy with `proxy_buffering off`, body logging off.
+- The client connects with `http://` and `ws://` only. HTTPS/`wss://` support must
+  be added first: session cookies, tickets and audio must not travel unencrypted.
+- WebSocket tickets live in the memory of one server process: run one worker, or
+  route a client's requests to the same one.
 - Host swap disabled; container runs non-root with `ulimit -c 0` and tmpfs `/tmp`.
 - Zero-payload logging: no audio, transcripts or user text in any log line.
 - Audio is processed in memory and not stored; no claim of cryptographic RAM erasure.
 - EU/German hosting only for Art. 9 voice data, with a signed Art. 28 AVV
   (e.g. Hetzner GEX44 Falkenstein/Nuremberg or OVHcloud EU — Architecture v3).
 - No analytics, tracking or crash-reporting SDKs anywhere.
+
+## Measuring latency (Z-04)
+
+The measured time runs from the detected end of speech until the intelligible
+version is on screen. Speaking, the pause and the review are not included. The
+report gives number of turns, median and 95th percentile for online, offline,
+and turns where the cloud failed and the device took over.
+
+- On a device: `flutter run --profile --dart-define=UNISON_LATENCY_REPORT=true`
+  prints a line `unison_latency {…}` after each turn. It contains durations only.
+- Against a local server: `UNISON_LATENCY_TURNS=50 flutter test
+  test/integration_server_test.dart --plain-name "latency report"`
+
+With the fake AI services every result is about 600 ms, the minimum time the
+"processing" screen is shown. These are not product numbers.
 
 ## Proposed product concept
 
