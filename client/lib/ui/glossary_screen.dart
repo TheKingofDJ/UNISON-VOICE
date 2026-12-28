@@ -59,6 +59,7 @@ class _GlossaryScreenState extends State<GlossaryScreen> with SingleTickerProvid
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _addEntry(context),
+        tooltip: l10n.add,
         child: const Icon(Icons.add),
       ),
       body: AppScaffold(

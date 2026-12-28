@@ -355,7 +355,10 @@ class _TalkButtonState extends State<_TalkButton> {
     return Column(
       children: [
         const SizedBox(height: 8),
-        GestureDetector(
+        // One node for screen readers: this label with the button's own tap.
+        // The gesture area stays out — its idle tap does nothing and would win.
+        MergeSemantics(child: GestureDetector(
+          excludeFromSemantics: true,
           onLongPressStart: widget.onStart == null || widget.busy ? null : (_) => widget.onStart!(),
           onLongPressEnd: widget.onStop == null || widget.busy ? null : (_) => widget.onStop!(),
           onTapDown: widget.busy ? null : (_) => setState(() => _pressed = true),
@@ -402,16 +405,18 @@ class _TalkButtonState extends State<_TalkButton> {
                   if (!widget.busy)
                     Padding(
                       padding: const EdgeInsets.only(top: 10),
-                      child: Text(
-                        widget.listening ? widget.stopLabel : widget.label,
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 15),
+                      child: ExcludeSemantics(
+                        child: Text(
+                          widget.listening ? widget.stopLabel : widget.label,
+                          style: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 15),
+                        ),
                       ),
                     ),
                 ],
               ),
             ),
           ),
-        ),
+        )),
       ],
     );
   }
