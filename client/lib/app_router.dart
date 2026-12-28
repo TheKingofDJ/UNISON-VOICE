@@ -223,6 +223,8 @@ class _AppScopeState extends State<AppScope> {
       } on Exception {
         // no databases dir (tests): audio deletion stays a no-op there
       }
+      // Sessions logged out while offline are revoked as soon as possible.
+      unawaited(_authService().flushPendingRevocations());
     } catch (e) {
       if (mounted) setState(() => _storeError = e);
     }

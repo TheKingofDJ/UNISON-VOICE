@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -97,5 +98,145 @@ void main() {
     );
     expect(await shared.me(), isNull, reason: '401 clears the token silently');
     expect(await shared.hasSession, isFalse);
+  });
+
+  group('logout while offline is revoked on the next contact', () {
+    late InMemoryKeyValueStore storage;
+    late bool online;
+    late List<String?> revoked;
+    late List<String> paths;
+    var issued = 0;
+
+    AuthService build({bool web = false}) => AuthService(
+          baseUrl: _base,
+          storage: storage,
+          webCookieSession: web,
+          httpClient: MockClient((request) async {
+            if (!online) throw http.ClientException('offline');
+            paths.add(request.url.path);
+            switch (request.url.path) {
+              case '/auth/login':
+                return http.Response(
+                    jsonEncode({'session_token': 'T${++issued}'}), 200);
+              case '/auth/logout':
+                revoked.add(request.headers['X-Session-Token']);
+                return http.Response('', 204);
+              default:
+                return http.Response(jsonEncode({'username': 'pilot01'}), 200);
+            }
+          }),
+        );
+
+    setUp(() {
+      storage = InMemoryKeyValueStore();
+      online = true;
+      revoked = [];
+      paths = [];
+      issued = 0;
+    });
+
+    test('the queued token survives a restart and is revoked by me()', () async {
+      final service = build();
+      await service.login('pilot01', 'GutesPasswort!23');
+      online = false;
+      await service.logout();
+      expect(await service.hasSession, isFalse);
+      expect(revoked, isEmpty);
+
+      online = true;
+      final restarted = build();
+      expect(await restarted.me(), isNull, reason: 'still logged out');
+      await pumpEventQueue();
+      expect(revoked, ['T1']);
+
+      await restarted.me();
+      await pumpEventQueue();
+      expect(revoked, ['T1'], reason: 'revoked once, then forgotten');
+    });
+
+    test('a later login revokes the old session, never the new one', () async {
+      final service = build();
+      await service.login('pilot01', 'GutesPasswort!23');
+      online = false;
+      await service.logout();
+      online = true;
+      await service.login('pilot01', 'GutesPasswort!23');
+      await pumpEventQueue();
+      expect(revoked, ['T1']);
+      expect(await service.me(), 'pilot01');
+      await pumpEventQueue();
+      expect(revoked, ['T1']);
+    });
+
+    test('several offline logouts are all revoked', () async {
+      await storage.write('account_session_token', 'A');
+      online = false;
+      await build().logout();
+      await storage.write('account_session_token', 'B');
+      await build().logout();
+      online = true;
+      await build().flushPendingRevocations();
+      expect(revoked, ['A', 'B']);
+    });
+
+    test('a logout during a running revocation joins that run', () async {
+      await storage.write('account_session_token', 'B');
+      await storage.write('pending_session_revocations', jsonEncode(['A']));
+      final gate = Completer<void>();
+      final service = AuthService(
+        baseUrl: _base,
+        storage: storage,
+        httpClient: MockClient((request) async {
+          await gate.future;
+          revoked.add(request.headers['X-Session-Token']);
+          return http.Response('', 204);
+        }),
+      );
+      final running = service.flushPendingRevocations();
+      await pumpEventQueue();
+      final loggedOut = service.logout();
+      await pumpEventQueue();
+      gate.complete();
+      await Future.wait([running, loggedOut]);
+      expect(revoked, ['A', 'B']);
+      expect(storage.data, isEmpty);
+    });
+
+    test('an answer that is not from the logout endpoint keeps the token queued',
+        () async {
+      await storage.write('account_session_token', 'A');
+      final portal = AuthService(
+        baseUrl: _base,
+        storage: storage,
+        httpClient: MockClient((_) async => http.Response('<html>', 200)),
+      );
+      await portal.logout();
+      await build().flushPendingRevocations();
+      expect(revoked, ['A']);
+    });
+
+    test('online logout revokes at once and leaves nothing queued', () async {
+      final service = build();
+      await service.login('pilot01', 'GutesPasswort!23');
+      await service.logout();
+      expect(revoked, ['T1']);
+      expect(storage.data, isEmpty);
+    });
+
+    test('web: the cookie session stays logged out until it is revoked',
+        () async {
+      online = false;
+      await build(web: true).logout();
+
+      final reloaded = build(web: true);
+      expect(await reloaded.me(), isNull);
+      expect((await reloaded.login('pilot01', 'GutesPasswort!23')).error, 'offline');
+
+      online = true;
+      expect(await reloaded.me(), 'pilot01',
+          reason: 'the mock has no cookies; only the order matters here');
+      expect(paths, ['/auth/logout', '/auth/me'],
+          reason: 'the old cookie is revoked before anything uses it');
+    });
   });
 }

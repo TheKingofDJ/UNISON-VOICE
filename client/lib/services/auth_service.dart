@@ -25,7 +25,15 @@ class AuthService {
   final bool webCookieSession;
 
   static const _tokenKey = 'account_session_token';
+  static const _pendingKey = 'pending_session_revocations';
+
+  /// Queue entry for a web session: the HttpOnly cookie carries the token,
+  /// so only "revoke whatever the cookie says" can be remembered.
+  static const _cookieSession = '';
+
   String? _cachedToken;
+  Future<List<String>>? _pendingLoad;
+  Future<void>? _flushing;
 
   Future<bool> get hasSession async =>
       (_cachedToken ?? await _storage.read(_tokenKey)) != null;
@@ -40,6 +48,7 @@ class AuthService {
   }
 
   Future<AuthResult> login(String username, String password) async {
+    if (!await _oldSessionsSettled()) return AuthResult.failure('offline');
     return _send('/auth/login', {
       'username': username,
       'password': password,
@@ -47,6 +56,7 @@ class AuthService {
   }
 
   Future<AuthResult> signup(String username, String password, String inviteCode) async {
+    if (!await _oldSessionsSettled()) return AuthResult.failure('offline');
     return _send('/auth/signup', {
       'username': username,
       'password': password,
@@ -55,19 +65,80 @@ class AuthService {
     }, expectBody: true);
   }
 
+  /// Logs out locally at once. The server session is queued for revocation
+  /// BEFORE the token is dropped, so neither being offline nor an app kill
+  /// leaves it valid until its TTL — the next contact revokes it.
   Future<void> logout() async {
-    try {
-      await _http.post(
-        Uri.parse('$baseUrl/auth/logout'),
-        headers: await _headers(),
-      );
-    } on Exception {
-      // Offline: revoke locally regardless; the server session expires anyway.
+    final token = _cachedToken ?? await _storage.read(_tokenKey);
+    final pending = await _pending();
+    for (final session in [
+      if (token != null) token,
+      if (webCookieSession) _cookieSession,
+    ]) {
+      if (!pending.contains(session)) pending.add(session);
     }
+    await _savePending(pending);
     await _clearToken();
+    await flushPendingRevocations();
   }
 
+  /// Revokes every session that was logged out while offline. Called on each
+  /// contact with the server; concurrent calls share one run.
+  Future<void> flushPendingRevocations() =>
+      _flushing ??= _flush().whenComplete(() => _flushing = null);
+
+  Future<void> _flush() async {
+    try {
+      final pending = await _pending();
+      // Re-checked each round: a logout may add its session meanwhile.
+      while (pending.isNotEmpty) {
+        final session = pending.first;
+        final response = await _http.post(
+          Uri.parse('$baseUrl/auth/logout'),
+          headers: {
+            if (session != _cookieSession) 'X-Session-Token': session,
+            'content-type': 'application/json',
+          },
+        ).timeout(const Duration(seconds: 5));
+        // Only the endpoint's own answer counts — a captive portal says 200.
+        if (response.statusCode != 204) return;
+        pending.remove(session);
+        await _savePending(pending);
+      }
+    } on Exception {
+      // Still offline: the queue stays for the next contact.
+    }
+  }
+
+  /// Mobile: queued tokens are revoked in the background, nothing waits.
+  /// Web: a logged-out cookie that is still live must not be used again, and
+  /// a new login must not be revoked in its place — so the queue goes first.
+  Future<bool> _oldSessionsSettled() async {
+    final flush = flushPendingRevocations();
+    if (!webCookieSession) return true;
+    await flush;
+    return (await _pending()).isEmpty;
+  }
+
+  Future<List<String>> _pending() => _pendingLoad ??= _loadPending();
+
+  Future<List<String>> _loadPending() async {
+    try {
+      final stored = await _storage.read(_pendingKey);
+      return stored == null
+          ? []
+          : (jsonDecode(stored) as List).cast<String>().toList();
+    } on Exception {
+      return []; // unreadable queue: sessions still end with their TTL
+    }
+  }
+
+  Future<void> _savePending(List<String> pending) => pending.isEmpty
+      ? _storage.delete(_pendingKey)
+      : _storage.write(_pendingKey, jsonEncode(pending));
+
   Future<String?> me() async {
+    if (!await _oldSessionsSettled()) return null; // logged out, still offline
     final token = _cachedToken ?? await _storage.read(_tokenKey);
     // Web: the __Host- cookie carries the session even without a stored
     // token — ask the server. Mobile: no token means no session.
