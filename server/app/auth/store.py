@@ -6,6 +6,7 @@ tables never join audio, transcripts, glossaries or corrections.
 """
 import os
 import sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -57,6 +58,28 @@ class AccountsStore:
             self._conn.row_factory = sqlite3.Row
             self._conn.execute("PRAGMA foreign_keys = ON")
         return self._conn
+
+    @contextmanager
+    def _exclusive_transaction(self):
+        """Check-then-change as ONE transaction, on its own connection.
+
+        The shared connection cannot give that: any other thread's commit or
+        rollback would end the transaction halfway. BEGIN IMMEDIATE takes the
+        write lock before the check runs, so it also holds across processes.
+        """
+        db = sqlite3.connect(self.db_path, isolation_level=None)
+        try:
+            db.row_factory = sqlite3.Row
+            db.execute("PRAGMA foreign_keys = ON")
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                yield db
+            except BaseException:
+                db.execute("ROLLBACK")
+                raise
+            db.execute("COMMIT")
+        finally:
+            db.close()
 
     def init_schema(self) -> None:
         db = self.connect()
@@ -156,11 +179,10 @@ class AccountsStore:
         db.commit()
 
     def deactivate_user(self, user_id: int) -> None:
-        self._guard_last_admin(user_id)
-        db = self.connect()
-        db.execute("UPDATE users SET active = 0 WHERE id = ?", (user_id,))
-        db.commit()
-        self.revoke_all_sessions(user_id)
+        with self._exclusive_transaction() as db:
+            self._guard_last_admin(db, user_id)
+            db.execute("UPDATE users SET active = 0 WHERE id = ?", (user_id,))
+            db.execute("UPDATE sessions SET revoked = 1 WHERE user_id = ?", (user_id,))
 
     def list_invitations(self) -> list[dict]:
         rows = self.connect().execute(
@@ -183,19 +205,18 @@ class AccountsStore:
         """GDPR cascade: user row, sessions, reset codes. Content stores are
         separate and keyed by user_id — they are deleted by the same cascade
         when they exist (personal models, Phase 4)."""
-        self._guard_last_admin(user_id)
-        db = self.connect()
-        # Re-issue the invitation slot BEFORE the user row disappears (the
-        # subquery resolves the username).
-        db.execute(
-            "UPDATE invitations SET used_by = NULL WHERE used_by = "
-            "(SELECT id FROM users WHERE id = ?)", (user_id,))
-        db.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
-        db.execute("DELETE FROM reset_codes WHERE username IN "
-                   "(SELECT username FROM users WHERE id = ?)", (user_id,))
-        db.execute("DELETE FROM consent_choices WHERE user_id = ?", (user_id,))
-        db.execute("DELETE FROM users WHERE id = ?", (user_id,))
-        db.commit()
+        with self._exclusive_transaction() as db:
+            self._guard_last_admin(db, user_id)
+            # Re-issue the invitation slot BEFORE the user row disappears (the
+            # subquery resolves the username).
+            db.execute(
+                "UPDATE invitations SET used_by = NULL WHERE used_by = "
+                "(SELECT id FROM users WHERE id = ?)", (user_id,))
+            db.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+            db.execute("DELETE FROM reset_codes WHERE username IN "
+                       "(SELECT username FROM users WHERE id = ?)", (user_id,))
+            db.execute("DELETE FROM consent_choices WHERE user_id = ?", (user_id,))
+            db.execute("DELETE FROM users WHERE id = ?", (user_id,))
 
     # -- consent choices ---------------------------------------------------
 
@@ -222,13 +243,15 @@ class AccountsStore:
         return [{"key": r["key"], "granted": bool(r["granted"]),
                  "version": r["version"], "at": r["at"]} for r in rows]
 
-    def _guard_last_admin(self, user_id: int) -> None:
-        row = self.connect().execute(
+    @staticmethod
+    def _guard_last_admin(db: sqlite3.Connection, user_id: int) -> None:
+        """Only meaningful inside the transaction that makes the change."""
+        row = db.execute(
             "SELECT role, active FROM users WHERE id = ?", (user_id,)
         ).fetchone()
         if row is None or row["role"] != "admin" or not row["active"]:
             return
-        others = self.connect().execute(
+        others = db.execute(
             "SELECT COUNT(*) c FROM users WHERE role = 'admin' AND active = 1 AND id != ?",
             (user_id,),
         ).fetchone()["c"]
