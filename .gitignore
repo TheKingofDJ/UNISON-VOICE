@@ -47,7 +47,6 @@ participants*
 pseudonym*
 
 # --- Notion-copied sources and generated intermediates (stay local only) ---
-docs/*.pdf
 docs/*.extracted.txt
 docs/compliance.md
 docs/Architecture V3*.md
