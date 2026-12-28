@@ -19,6 +19,5 @@
 - Audio files, recordings, participant or consent data.
 - Model weights or downloaded models.
 - Secrets: `.env`, keys, tokens, credentials.
-- Documents copied from Notion (`docs/*.pdf`, `docs/compliance.md`, `brand/`).
 
 These are enforced by `.gitignore`; do not override it with `git add -f`.

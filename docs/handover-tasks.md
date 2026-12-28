@@ -6,7 +6,7 @@ report. Commit per feature with short imperative messages, no AI attribution.
 
 ## Working rules (binding)
 
-1. **Notion is read-only.** Never write, edit, comment or create anything in Notion.
+1. **Notion is per default read-only.** Never write, edit, comment or create anything in Notion, except the user tasks you to do so.
 2. **Never commit**: audio, models/weights, secrets (`.env`, keys), participant or
    consent data (accounts DB, `server/data/`, `totp.key`), Notion-copied documents
    (`docs/*.pdf`, `docs/compliance.md`, `docs/threat-model.md`), generated
@@ -52,10 +52,10 @@ OutputMode enum end to end, shared AuthService, session/fakes modules on the ser
   on stop/cancel/error/screen-exit/dispose), Result (3 modes via `OutputMode`
   enum), glossary/corrections CRUD wired into the session (`SessionConfig.glossary`
   + released correction pairs), settings all wired (output mode, pause seconds →
-  `ServiceRouter.endpointerPauseMs`, text scale + reduce motion at the app shell),
-  encrypted SQLCipher profile store + training store (web: in-memory fallback),
-  dual-buffer shadow recording + measured ACK timeout, cloud engine with
-  per-turn results and immediate error failure, CORS/`withCredentials` web login.
+    `ServiceRouter.endpointerPauseMs`, text scale + reduce motion at the app shell),
+    encrypted SQLCipher profile store + training store (web: in-memory fallback),
+    dual-buffer shadow recording + measured ACK timeout, cloud engine with
+    per-turn results and immediate error failure, CORS/`withCredentials` web login.
 - **Known gaps (do these as tasks):** see list below.
 
 ## Setup
@@ -86,14 +86,14 @@ The web app calls the API on `http://localhost:8000` (override with
    (uncommitted), and report it back.
 2. **Security-review residuals (approved "before real users"):**
    a. Logout while offline leaves the server session valid until TTL — decide and
-      implement (e.g. queued revocation on next contact, or shorter sliding TTL),
-      test first.
+   implement (e.g. queued revocation on next contact, or shorter sliding TTL),
+   test first.
    b. Last-admin check is not transactional with the deactivation — make it atomic
-      in `AccountsStore`, test the race.
+   in `AccountsStore`, test the race.
    c. Training-DB file deletion residuals on account delete (the SQLCipher file
-      itself) — verify and fix.
+   itself) — verify and fix.
    d. Audio deleter: real file IO for `audioRef` deletion (currently injection
-      points nothing sets).
+   points nothing sets).
 3. **Flutter web semantics crash.** `ensureSemantics()` crashes Flutter web 3.50.4
    (null check in the engine) — screen-reader support on web is disabled
    (documented in `client/lib/main.dart` and the threat model). Investigate a
