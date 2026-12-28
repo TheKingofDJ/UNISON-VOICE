@@ -9,8 +9,10 @@ report. Commit per feature with short imperative messages, no AI attribution.
 1. **Notion is per default read-only.** Never write, edit, comment or create anything in Notion, except the user tasks you to do so.
 2. **Never commit**: audio, models/weights, secrets (`.env`, keys), participant or
    consent data (accounts DB, `server/data/`, `totp.key`), Notion-copied documents
-   (`docs/*.pdf`, `docs/compliance.md`, `docs/threat-model.md`), generated
-   intermediates, `CLAUDE.md`. `.gitignore` enforces this — do not `git add -f`.
+   (`docs/compliance.md`, `docs/threat-model.md`), generated intermediates,
+   `CLAUDE.md`. `.gitignore` enforces this — do not `git add -f`.
+   The `docs/*.pdf` requirement documents are built via TeXLive in this repo and
+   ARE committed (decision 2026-12-27).
 3. **Commit after each feature**, short imperative message, no AI attribution lines.
 4. **TDD**: failing test first, then minimal code, then green.
 5. Binding docs in this order: `docs/zweckbestimmung-v1.0.1.pdf` >
