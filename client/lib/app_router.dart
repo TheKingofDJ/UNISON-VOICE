@@ -392,6 +392,7 @@ class _AppScopeState extends State<AppScope> {
       correctionPairs: pairs,
       pauseMs: pauseMs.round(),
       capture: widget.capture,
+      wsTicket: _authService().wsTicket,
     );
     controller.outputMode = outputModeFromName(await store.setting(keyOutputMode));
     _activeTalk = controller;

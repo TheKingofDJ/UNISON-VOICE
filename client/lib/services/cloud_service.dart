@@ -15,7 +15,8 @@ abstract interface class SocketConnection {
   Future<void> close();
 }
 
-class WebSocketConnection implements SocketConnection {  WebSocketChannel? _channel;
+class WebSocketConnection implements SocketConnection {
+  WebSocketChannel? _channel;
   final _controller = StreamController<dynamic>.broadcast();
 
   @override
@@ -35,7 +36,12 @@ class WebSocketConnection implements SocketConnection {  WebSocketChannel? _chan
     channel.stream.listen(
       (data) => _controller.add(data),
       onError: _controller.addError,
-      onDone: () => _controller.close(),
+      onDone: () {
+        // [messages] outlives a socket: the next turn opens a new one. Only
+        // the current socket's end is news — e.g. a rejected ticket.
+        if (!identical(_channel, channel)) return;
+        _controller.addError(ServerErrorException('socket_closed'));
+      },
     );
     await channel.ready;
   }
@@ -58,7 +64,9 @@ class WebSocketConnection implements SocketConnection {  WebSocketChannel? _chan
 
   @override
   Future<void> close() async {
-    await _channel?.sink.close();
+    final channel = _channel;
+    _channel = null;
+    await channel?.sink.close();
   }
 }
 
@@ -68,11 +76,20 @@ class CloudSpeechTranslationService implements SpeechTranslationService {
   CloudSpeechTranslationService({
     required SocketConnection socket,
     Uri Function()? serverUri,
+    Future<String?> Function()? ticket,
   })  : _socket = socket,
+        _ticket = ticket,
         _serverUri = serverUri ?? (() => wsTranslateUrl);
 
   final SocketConnection _socket;
   final Uri Function() _serverUri;
+
+  /// Single-use ticket of the signed-in account; null (no account, or the
+  /// request failed) leaves the device token to open the session.
+  final Future<String?> Function()? _ticket;
+
+  /// Why the current socket is unusable, if it is.
+  Object? _socketError;
   Completer<TranscriptResult> _resultCompleter = Completer<TranscriptResult>();
   Completer<Uint8List> _synthWav = Completer<Uint8List>();
   Completer<void> _synthEnd = Completer<void>();
@@ -117,7 +134,10 @@ class CloudSpeechTranslationService implements SpeechTranslationService {
           _onData(data);
         }
       },
-      onError: (Object e) => _failPending(e),
+      onError: (Object e) {
+        _socketError = e;
+        _failPending(e);
+      },
     );
   }
 
@@ -152,7 +172,11 @@ class CloudSpeechTranslationService implements SpeechTranslationService {
 
   @override
   Future<void> start(SessionConfig cfg) async {
-    await _socket.connect(_serverUri());
+    final ticket = await _ticket?.call();
+    final uri = _serverUri();
+    await _socket.connect(
+        ticket == null ? uri : uri.replace(queryParameters: {'ticket': ticket}));
+    _socketError = null;
     _attach();
     _socket.send(jsonEncode({
       'type': 'session_start',
@@ -172,6 +196,8 @@ class CloudSpeechTranslationService implements SpeechTranslationService {
 
   @override
   Future<TranscriptResult> finishUtterance() async {
+    // Closed while the user spoke: no answer will come, do not wait for one.
+    if (_socketError != null) throw ServerErrorException('socket_closed');
     _socket.send(jsonEncode({'type': 'utterance_end'}));
     // v2.1 flow: result only; audio comes via synthesize after confirmation.
     // The completer is renewed once this turn resolves — a second utterance

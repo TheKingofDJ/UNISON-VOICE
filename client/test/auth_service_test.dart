@@ -100,6 +100,69 @@ void main() {
     expect(await shared.hasSession, isFalse);
   });
 
+  group('WebSocket ticket', () {
+    http.Response answer(http.Request request) => switch (request.url.path) {
+          '/auth/login' => http.Response(jsonEncode({'session_token': 'S1'}), 200),
+          '/auth/me' => http.Response(jsonEncode({'username': 'pilot01'}), 200),
+          '/auth/logout' => http.Response('', 204),
+          '/auth/ws-ticket' => http.Response(jsonEncode({'ticket': 'T1', 'expires_in': 30}), 200),
+          _ => http.Response('', 404),
+        };
+
+    AuthService web(MockClient handler) => AuthService(
+          baseUrl: _base,
+          storage: InMemoryKeyValueStore(),
+          httpClient: handler,
+          webCookieSession: true,
+        );
+
+    test('is requested with the account session', () async {
+      http.Request? asked;
+      final service = _service(_jsonHandler((request) {
+        if (request.url.path == '/auth/ws-ticket') asked = request;
+        return answer(request);
+      }));
+      await service.login('pilot01', 'GutesPasswort!23');
+      expect(await service.wsTicket(), 'T1');
+      expect(asked!.method, 'POST');
+      expect(asked!.headers['X-Session-Token'], 'S1');
+    });
+
+    test('is not requested without an account', () async {
+      final service = _service(_jsonHandler((_) => fail('no request expected')));
+      expect(await service.wsTicket(), isNull);
+    });
+
+    test('on the web only while the cookie session is known to be live', () async {
+      final paths = <String>[];
+      final service = web(_jsonHandler((request) {
+        paths.add(request.url.path);
+        return answer(request);
+      }));
+      expect(await service.wsTicket(), isNull);
+      expect(paths, isEmpty);
+      await service.me();
+      expect(await service.wsTicket(), 'T1');
+      await service.logout();
+      expect(await service.wsTicket(), isNull);
+    });
+
+    test('any failure means no ticket, never an error', () async {
+      for (final fail in <http.Response Function()>[
+        () => http.Response(jsonEncode({'detail': 'unauthorized'}), 401),
+        () => http.Response(jsonEncode({'detail': 'Not Found'}), 404),
+        () => http.Response('<html>captive portal</html>', 200),
+        () => http.Response('{}', 200),
+        () => throw Exception('offline'),
+      ]) {
+        final service = _service(_jsonHandler((request) =>
+            request.url.path == '/auth/ws-ticket' ? fail() : answer(request)));
+        await service.login('pilot01', 'GutesPasswort!23');
+        expect(await service.wsTicket(), isNull);
+      }
+    });
+  });
+
   group('logout while offline is revoked on the next contact', () {
     late InMemoryKeyValueStore storage;
     late bool online;

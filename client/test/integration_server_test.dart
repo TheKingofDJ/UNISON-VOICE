@@ -20,7 +20,9 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:unison_voice/services/auth_service.dart';
 import 'package:unison_voice/services/cloud_service.dart';
+import 'package:unison_voice/services/device_identity.dart';
 import 'package:unison_voice/services/offline_service.dart';
 import 'package:unison_voice/services/phrase_matcher.dart';
 import 'package:unison_voice/services/service_router.dart';
@@ -288,6 +290,42 @@ void main() {
       } finally {
         await service.close();
       }
+    });
+
+    test('two turns on one connection object: each opens its own socket', () async {
+      final service = CloudSpeechTranslationService(
+        socket: WebSocketConnection(),
+        serverUri: () => Uri.parse('ws://127.0.0.1:$_port/ws/translate'),
+      );
+      addTearDown(service.close);
+      for (var turn = 1; turn <= 2; turn++) {
+        await service.start(SessionConfig(deviceToken: 'c' * 64, cloudConsent: true));
+        service.addFrame(Uint8List.fromList(List.generate(3200, (b) => b % 256)));
+        final result = await service.finishUtterance().timeout(
+            const Duration(seconds: 5),
+            onTimeout: () => fail('turn $turn got no answer'));
+        expect(result.normalized, isNotEmpty);
+      }
+    });
+
+    test('a signed-in account speaks with a ticket instead of the device token', () async {
+      final auth = AuthService(
+        baseUrl: _base(),
+        storage: InMemoryKeyValueStore(),
+        httpClient: http.Client(),
+      );
+      expect((await auth.login('admin', _adminPassword)).isOk, isTrue);
+      final service = CloudSpeechTranslationService(
+        socket: WebSocketConnection(),
+        serverUri: () => Uri.parse('ws://127.0.0.1:$_port/ws/translate'),
+        ticket: auth.wsTicket,
+      );
+      addTearDown(service.close);
+      // An unusable device token: only the ticket can open this session.
+      await service.start(const SessionConfig(deviceToken: '', cloudConsent: true));
+      service.addFrame(Uint8List.fromList(List.generate(3200, (b) => b % 256)));
+      final result = await service.finishUtterance().timeout(const Duration(seconds: 5));
+      expect(result.normalized, isNotEmpty);
     });
 
     test('full utterance through ServiceRouter: frames during recording, '

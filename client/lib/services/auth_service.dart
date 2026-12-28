@@ -32,6 +32,9 @@ class AuthService {
   static const _cookieSession = '';
 
   String? _cachedToken;
+
+  /// Web: scripts cannot see the cookie, so this is what [me] last learned.
+  bool _webSessionLive = false;
   Future<List<String>>? _pendingLoad;
   Future<void>? _flushing;
 
@@ -149,6 +152,7 @@ class AuthService {
         headers: await _headers(),
       ).timeout(const Duration(seconds: 5));
       if (response.statusCode == 200) {
+        _webSessionLive = true;
         return jsonDecode(response.body)['username'] as String;
       }
       if (response.statusCode == 401) {
@@ -157,6 +161,23 @@ class AuthService {
       return null;
     } on Exception {
       return null; // offline: keep the stored token, stay usable offline.
+    }
+  }
+
+  /// A single-use ticket that opens one WebSocket session for the account.
+  /// Null without an account or on any failure — the device token is the
+  /// fallback, and speaking must not wait long for this.
+  Future<String?> wsTicket() async {
+    if (webCookieSession ? !_webSessionLive : !await hasSession) return null;
+    try {
+      final response = await _http.post(
+        Uri.parse('$baseUrl/auth/ws-ticket'),
+        headers: await _headers(),
+      ).timeout(const Duration(seconds: 2));
+      if (response.statusCode != 200) return null;
+      return (jsonDecode(response.body) as Map<String, dynamic>)['ticket'] as String?;
+    } on Exception {
+      return null;
     }
   }
 
@@ -256,6 +277,7 @@ class AuthService {
 
   Future<void> _clearToken() async {
     _cachedToken = null;
+    _webSessionLive = false;
     await _storage.delete(_tokenKey);
   }
 }

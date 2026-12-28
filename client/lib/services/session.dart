@@ -20,10 +20,12 @@ TalkController defaultTalkController({
   List<Map<String, String>> correctionPairs = const [],
   int pauseMs = 1200,
   AudioCapture? capture,
+  Future<String?> Function()? wsTicket,
 }) {
   final cloud = CloudSpeechTranslationService(
     socket: WebSocketConnection(),
     serverUri: () => wsTranslateUrl,
+    ticket: wsTicket,
   );
   final offline = OfflineSpeechTranslationService(
     matcher: PhraseMatcher(

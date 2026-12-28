@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -8,17 +9,19 @@ import 'package:unison_voice/services/speech_translation_service.dart';
 
 class _FakeSocket implements SocketConnection {
   final List<dynamic> sent = [];
+  final List<Uri> connectedTo = [];
+  final incoming = StreamController<dynamic>.broadcast();
   final List<void Function(dynamic)> dataListeners = [];
   bool open = true;
 
   @override
-  Future<void> connect(Uri uri) async {}
+  Future<void> connect(Uri uri) async => connectedTo.add(uri);
 
   @override
   void send(dynamic data) => sent.add(data);
 
   @override
-  Stream<dynamic> get messages => Stream.fromIterable(const []);
+  Stream<dynamic> get messages => incoming.stream;
 
   @override
   Future<void> close() async => open = false;
@@ -42,6 +45,52 @@ void main() {
     expect(start['cloud_consent'], isTrue);
     expect(start['glossary'], ['Brötchen']);
     expect(start['correction_pairs'], isNotEmpty);
+  });
+
+  test('each session connects with a fresh ticket', () async {
+    final socket = _FakeSocket();
+    var issued = 0;
+    final service = CloudSpeechTranslationService(
+      socket: socket,
+      serverUri: () => Uri.parse('ws://localhost:8000/ws/translate'),
+      ticket: () async => 'T-${++issued}',
+    );
+    await service.start(_cfg());
+    await service.start(_cfg());
+    expect(socket.connectedTo.map((u) => u.toString()), [
+      'ws://localhost:8000/ws/translate?ticket=T-1',
+      'ws://localhost:8000/ws/translate?ticket=T-2',
+    ]);
+  });
+
+  test('a socket closed while speaking fails the turn at once, the next works', () async {
+    final socket = _FakeSocket();
+    final service = CloudSpeechTranslationService(socket: socket);
+    await service.start(_cfg());
+    socket.incoming.addError(ServerErrorException('socket_closed'));
+    await pumpEventQueue();
+    await expectLater(service.finishUtterance().timeout(const Duration(seconds: 1)),
+        throwsA(isA<ServerErrorException>()));
+
+    await service.start(_cfg());
+    final result = service.finishUtterance();
+    service.handleServerMessage(jsonEncode({
+      'type': 'transcript_result', 'raw': 'r', 'normalized': 'n',
+      'candidates': <String>[], 'confidence': 0.5,
+    }));
+    expect((await result).normalized, 'n');
+  });
+
+  test('without a ticket the device token is the fallback', () async {
+    final socket = _FakeSocket();
+    final service = CloudSpeechTranslationService(
+      socket: socket,
+      serverUri: () => Uri.parse('ws://localhost:8000/ws/translate'),
+      ticket: () async => null,
+    );
+    await service.start(_cfg());
+    expect(socket.connectedTo.single.toString(), 'ws://localhost:8000/ws/translate');
+    expect(jsonDecode(socket.sent.first as String)['device_token'], 'a' * 64);
   });
 
   test('utterance_end returns parsed transcript result and WAV', () async {
