@@ -36,6 +36,7 @@ final _python = Platform.environment['UNISON_PYTHON'] ?? 'python';
 
 Directory? _dataDir;
 Process? _server;
+final _serverLog = <String>[];
 int _port = 0;
 late String _adminPassword;
 late String _inviteCode;
@@ -81,6 +82,10 @@ Future<void> _startServer() async {
     workingDirectory: serverDir.path,
     environment: {'UNISON_DATA_DIR': _dataDir!.path},
   );
+  // Drain the server output: an undrained pipe can block the child, and the
+  // tail explains server-side failures.
+  _server!.stdout.transform(systemEncoding.decoder).listen(_serverLog.add);
+  _server!.stderr.transform(systemEncoding.decoder).listen(_serverLog.add);
   // Fail (not skip) if the server never comes up.
   final deadline = DateTime.now().add(const Duration(seconds: 30));
   while (true) {
@@ -155,6 +160,16 @@ void main() {
   });
 
   tearDownAll(() async {
+    if (_serverLog.isNotEmpty) {
+      // ignore: avoid_print
+      print('--- server log tail ---');
+      // ignore: avoid_print
+      for (final line
+          in _serverLog.skip(_serverLog.length > 30 ? _serverLog.length - 30 : 0)) {
+        // ignore: avoid_print
+        print(line);
+      }
+    }
     await _stopServer();
     sys.HttpOverrides.global = _savedOverrides;
   });
@@ -289,6 +304,57 @@ void main() {
         await service.close();
       }
     });
+
+    test('full utterance through ServiceRouter: frames during recording, '
+        'cloud result, second utterance works', () async {
+      final router = ServiceRouter(
+        cloud: CloudSpeechTranslationService(
+          socket: WebSocketConnection(),
+          serverUri: () => Uri.parse('ws://127.0.0.1:$_port/ws/translate'),
+        ),
+        offline: OfflineSpeechTranslationService(
+          matcher: PhraseMatcher(
+            phrases: const ['Zwei Brötchen bitte'],
+            vocabulary: const ['Brötchen'],
+          ),
+          tts: _SilentTts(),
+        ),
+        connectivity: _AlwaysOnline(),
+        ackTimeout: const Duration(seconds: 10),
+        deviceToken: 'e' * 64,
+      );
+      await router.startSession(cloudConsent: true);
+
+      // Frames DURING recording, before utterance_end.
+      for (var i = 0; i < 4; i++) {
+        router.recordFrame(
+            Uint8List.fromList(List.generate(3200, (b) => b % 256)));
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+      }
+      expect(router.shadowBufferLength, 4);
+
+      final first = await router.completeUtterance(cloudConsent: true)
+          .timeout(const Duration(seconds: 15));
+      expect(first.source, UtteranceSource.cloud,
+          reason: 'the real server answered the cloud engine');
+      expect(first.result.normalized, isNotEmpty);
+
+      // A second utterance on the same router: no leaked state.
+      router.recordFrame(
+          Uint8List.fromList(List.generate(3200, (b) => b % 256)));
+      final second = await router.completeUtterance(cloudConsent: true)
+          .timeout(const Duration(seconds: 15));
+      expect(second.source, UtteranceSource.cloud);
+      expect(second.result.normalized, isNotEmpty);
+
+      // Synthesis of the confirmed text through the same router.
+      final wav = await router.synthesize(second.result.normalized)
+          .timeout(const Duration(seconds: 15));
+      expect(wav, isNotNull);
+      expect(wav!.sublist(0, 4), 'RIFF'.codeUnits);
+
+      await router.close();
+    }, timeout: const Timeout(Duration(seconds: 60)));
 
     test('offline fallback with the server down', () async {
       // A router pointed at a dead port: the offline engine must answer.
