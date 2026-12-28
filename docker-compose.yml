@@ -8,6 +8,8 @@ services:
     container_name: unison-voice-api-cpu
     ports:
       - "8000:8000"
+    env_file:
+      - ./server/.env
     environment:
       - ASR_BACKEND=fake
       - NORMALIZER_BACKEND=fake
@@ -26,6 +28,8 @@ services:
     container_name: unison-voice-api-gpu
     ports:
       - "8000:8000"
+    env_file:
+      - ./server/.env
     environment:
       - ASR_BACKEND=faster-whisper
       - NORMALIZER_BACKEND=vllm

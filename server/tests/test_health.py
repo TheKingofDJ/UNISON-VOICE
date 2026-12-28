@@ -10,6 +10,17 @@ from app.config import Settings
 from app.main import create_app
 
 
+def test_health_reports_the_real_auth_state():
+    # Decision 1: "auth" must reflect whether a DEVICE_TOKEN is actually
+    # enforced, not a hardcoded true.
+    app = create_app(make_settings(device_token="a" * 64))
+    pinned = TestClient(app).get("/health").json()["auth"]
+    app = create_app(make_settings(device_token=""))
+    open_token = TestClient(app).get("/health").json()["auth"]
+    assert pinned is True, "a set DEVICE_TOKEN must be reported as enforced"
+    assert open_token is False, "no DEVICE_TOKEN must be reported as open"
+
+
 def test_health_reports_ok_and_backend_names():
     app = create_app(make_settings())
     client = TestClient(app)
