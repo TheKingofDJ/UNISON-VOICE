@@ -142,8 +142,9 @@ python create_local_admin.py   # first admin and a test user; prints passwords o
 ```
 
 Settings come from environment variables or `server/.env` (template:
-`server/.env.example`). `docker-compose.yml` does not read `server/.env`, so a
-`DEVICE_TOKEN` set there has no effect in the container.
+`server/.env.example`). `docker-compose.yml` loads `server/.env` into the
+container (`env_file`), so a `DEVICE_TOKEN` set there is enforced; `/health`
+reports whether a device token is actually required (`"auth": true|false`).
 
 Run the server test suite. `DEVICE_TOKEN` must be empty for it, otherwise the
 protocol tests fail:
@@ -174,8 +175,10 @@ flutter build web && python selfhost_canvasakit.py && python spa_server.py
 
 `selfhost_canvasakit.py` is not optional: without it the page loads parts from
 Google servers. The app talks to `localhost:8000`; change that with
-`--dart-define=UNISON_API_HOST=host:port`. The server accepts browsers from
-`localhost:8100` only; list other origins in `UNISON_ALLOWED_ORIGINS`.
+`--dart-define=UNISON_API_HOST=host:port`, and switch to TLS with
+`--dart-define=UNISON_API_SCHEME=https` (the WebSocket then uses `wss://`;
+anything other than http/https fails the build). The server accepts browsers
+from `localhost:8100` only; list other origins in `UNISON_ALLOWED_ORIGINS`.
 
 ### How the app behaves today
 
@@ -238,8 +241,8 @@ the `device_token` in `session_start` identifies the device instead.
 ## Deployment notes (before any real pilot)
 
 - TLS 1.3 (`wss://`) only, reverse proxy with `proxy_buffering off`, body logging off.
-- The client connects with `http://` and `ws://` only. HTTPS/`wss://` support must
-  be added first: session cookies, tickets and audio must not travel unencrypted.
+- Build the client with `--dart-define=UNISON_API_SCHEME=https --dart-define=UNISON_API_HOST=<host>`
+  for any deployment: session cookies, tickets and audio must not travel unencrypted.
 - WebSocket tickets live in the memory of one server process: run one worker, or
   route a client's requests to the same one.
 - Host swap disabled; container runs non-root with `ulimit -c 0` and tmpfs `/tmp`.
