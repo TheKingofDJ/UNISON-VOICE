@@ -21,4 +21,11 @@ abstract interface class ServiceRouterProtocol {
   String? get liveHeardText;
 
   int get shadowBufferLength;
+
+  /// The completed turn's audio (all recorded frames joined), or null when
+  /// there is none or it was already taken/discarded. Taking clears it.
+  Uint8List? takeTurnPcm();
+
+  /// Drop the held copy without saving (cancel path).
+  void discardTurnPcm();
 }

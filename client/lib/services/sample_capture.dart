@@ -25,10 +25,18 @@ class SampleCaptureService {
 
   int _counter = 0;
 
-  /// Returns true when a sample was stored.
+  int? _lastCapturedTurn;
+
+  /// Returns true when a sample was stored. At most once per turn: speaking
+  /// again on the same turn does not duplicate (the turnId comes from the
+  /// TalkController and increases with every new turn).
   Future<bool> onConfirmed(String transcript, String confirmedText,
-      {Uint8List? utterancePcm}) async {
+      {required int turnId, Uint8List? utterancePcm}) async {
     if (!consents.storeAllowed) return false;
+    if (_lastCapturedTurn != null && turnId <= _lastCapturedTurn!) {
+      return false; // this turn was already captured
+    }
+    _lastCapturedTurn = turnId;
     final sample = TrainingSample(
       id: '${DateTime.now().millisecondsSinceEpoch}_${_counter++}',
       pseudonym: pseudonym,
@@ -36,26 +44,26 @@ class SampleCaptureService {
       correction: confirmedText,
       consentVersion: consentVersion,
       capturedAt: now?.call() ?? DateTime.now(),
-      audioRef: null, // audio persistence is handled by the caller below
     );
     await profileStore.addSample(sample);
-    // Audio is persisted ONLY with the recordings consent; otherwise the RAM
-    // buffer is simply released (best effort, no erasure claim).
+    // Audio lives INSIDE the encrypted database, and only with the
+    // recordings consent; otherwise the RAM buffer is simply released.
     if (consents.recordingsAllowed && utterancePcm != null) {
-      await _persistAudio(sample.id, utterancePcm);
+      await profileStore.saveAudio(sample.id, utterancePcm);
     }
     return true;
   }
 
-  Future<void> _persistAudio(String sampleId, Uint8List pcm) async {
-    // The audio writer is injected (platform file IO); tests verify the call.
-    if (_audioWriter != null) {
-      _audioWriter!(sampleId, pcm);
-      await profileStore.attachAudioRef(sampleId, 'audio/$sampleId.pcm');
-    }
+  /// Reacts to consent changes: withdrawing the recordings consent deletes
+  /// the stored audio; withdrawing the storage consent deletes samples and
+  /// audio (Art. 7(3): revocation must be as easy as granting).
+  void listenToConsents() {
+    consents.addListener(() async {
+      if (!consents.storeAllowed) {
+        await profileStore.deleteAll();
+      } else if (!consents.recordingsAllowed) {
+        await profileStore.deleteAllAudio();
+      }
+    });
   }
-
-  void Function(String sampleId, Uint8List pcm)? _audioWriter;
-  set audioWriter(void Function(String sampleId, Uint8List pcm) writer) =>
-      _audioWriter = writer;
 }

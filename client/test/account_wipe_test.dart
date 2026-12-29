@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -36,10 +37,10 @@ void main() {
     expect(dir.listSync().map((e) => e.uri.pathSegments.last), ['other.db']);
   });
 
-  group('audio files', () {
+  group('audio blobs', () {
     late MemoryTrainingStore store;
 
-    Future<File> addWithAudio(String id, {String pseudonym = 'p1'}) async {
+    Future<void> addWithAudio(String id, {String pseudonym = 'p1'}) async {
       await store.addSample(TrainingSample(
         id: id,
         pseudonym: pseudonym,
@@ -48,56 +49,46 @@ void main() {
         consentVersion: 'v',
         capturedAt: DateTime(2026, 12, 28),
       ));
-      final file = File(at('audio${Platform.pathSeparator}$id.pcm'))
-        ..createSync(recursive: true);
-      await store.attachAudioRef(id, 'audio/$id.pcm');
-      return file;
+      await store.saveAudio(id, Uint8List.fromList([id.codeUnitAt(0), 2]));
     }
 
     setUp(() {
       store = MemoryTrainingStore(retentionLimit: 2);
-      store.audioDeleter =
-          (ref) => deleteAudioFile(ref, databasesDirectory: dir.path);
     });
 
-    test('deleteSample removes exactly its file before it returns', () async {
-      final gone = await addWithAudio('a');
-      final kept = await addWithAudio('b');
+    test('deleteSample removes exactly its audio before it returns', () async {
+      await addWithAudio('a');
+      await addWithAudio('b');
       await store.deleteSample('a');
-      expect(gone.existsSync(), isFalse);
-      expect(kept.existsSync(), isTrue);
+      expect(await store.loadAudio('a'), isNull);
+      expect(await store.loadAudio('b'), isNotNull);
     });
 
-    test('deleteAllForUser removes the files of that pseudonym', () async {
-      final gone = await addWithAudio('a');
-      final kept = await addWithAudio('b', pseudonym: 'p2');
+    test('deleteAllForUser removes the audio of that pseudonym', () async {
+      await addWithAudio('a');
+      await addWithAudio('b', pseudonym: 'p2');
       await store.deleteAllForUser('p1');
-      expect(gone.existsSync(), isFalse);
-      expect(kept.existsSync(), isTrue);
+      expect(await store.loadAudio('a'), isNull);
+      expect(await store.loadAudio('b'), isNotNull);
     });
 
-    test('the retention limit removes the file with the oldest sample',
+    test('the retention limit removes the audio with the oldest sample',
         () async {
-      final oldest = await addWithAudio('a');
+      await addWithAudio('a');
       await addWithAudio('b');
       await addWithAudio('c');
       expect(await store.sampleCount(), 2);
-      expect(oldest.existsSync(), isFalse);
+      expect(await store.loadAudio('a'), isNull);
+      expect(await store.loadAudio('c'), isNotNull);
     });
 
-    test('a file that is already gone is not an error', () async {
-      (await addWithAudio('a')).deleteSync();
-      await store.deleteSample('a');
-      expect(await store.sampleCount(), 0);
-    });
-
-    test('a failed file deletion keeps the sample so it can be retried',
-        () async {
+    test('deleteAllAudio removes every blob and keeps the samples', () async {
       await addWithAudio('a');
-      store.audioDeleter = (_) async => throw const FileSystemException('busy');
-      await expectLater(
-          store.deleteSample('a'), throwsA(isA<FileSystemException>()));
-      expect(await store.sampleCount(), 1);
+      await addWithAudio('b');
+      await store.deleteAllAudio();
+      expect(await store.loadAudio('a'), isNull);
+      expect(await store.loadAudio('b'), isNull);
+      expect(await store.sampleCount(), 2);
     });
   });
 

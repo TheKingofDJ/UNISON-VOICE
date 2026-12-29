@@ -101,6 +101,10 @@ class TalkController extends ChangeNotifierBase {
   bool _micReady = false;
   bool get micReady => _micReady;
 
+  /// Turns are counted per press; the sample capture uses the id to save at
+  /// most once per turn.
+  int get turn => _turn;
+
   /// Latest amplitude level (0..1) — drives the sine wave while listening.
   double get level => _amplitudes.isEmpty ? 0.0 : _amplitudes.last;
   Future<TranscriptResult> get resultFuture =>
@@ -270,6 +274,24 @@ class TalkController extends ChangeNotifierBase {
 
   /// Stops platform-voice playback (Stop/Cancel on the Result screen).
   Future<void> stopPlayback() => _router.stopPlayback();
+
+  /// The completed turn's audio for the sample capture (taken clears it).
+  Uint8List? takeTurnPcm() => _router.takeTurnPcm();
+
+  /// Drop the held audio without saving (Cancel on the Result screen).
+  void discardTurnPcm() => _router.discardTurnPcm();
+
+  /// Test hooks mirroring the real turn lifecycle without a microphone.
+  void recordFrameForTest(Uint8List frame) => _router.recordFrame(frame);
+
+  void completeForTest() {
+    unawaited(_complete());
+  }
+
+  void startForTest() {
+    _turn++;
+    _router.discardTurnPcm();
+  }
 
   void reset() {
     _state = TalkState.idle;

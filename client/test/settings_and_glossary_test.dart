@@ -56,7 +56,6 @@ void main() {
         tts: _SilentTts(),
       ),
       connectivity: _alwaysOnline(),
-      ackTimeout: const Duration(seconds: 2),
       glossary: ['Brötchen', 'Termin'],
       correctionPairs: [
         const {'raw': 'arzt gegangen', 'intended': 'zum Arzt gegangen'},
@@ -76,7 +75,6 @@ void main() {
         tts: _SilentTts(),
       ),
       connectivity: _alwaysOnline(),
-      ackTimeout: const Duration(seconds: 2),
       endpointerPauseMs: 800,
     );
     expect(router.endpointerPauseMs, 800);
