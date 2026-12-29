@@ -4,7 +4,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqflite_common/sqlite_api.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:unison_voice/controller/consent_controller.dart';
@@ -17,7 +16,6 @@ import 'package:unison_voice/services/speech_translation_service.dart';
 import 'package:unison_voice/services/training_sample.dart';
 import 'package:unison_voice/services/training_store.dart';
 import 'package:unison_voice/services/cloud_service.dart';
-import 'package:unison_voice/services/connectivity.dart';
 
 Uint8List _pcm(int seed, [int length = 3200]) =>
     Uint8List.fromList(List.generate(length, (i) => (i + seed) % 256));

@@ -143,7 +143,7 @@ class SqlcipherTrainingStore implements PersonalProfileStore {
       await deleteFile();
     } else if (_factoryOverride != null) {
       // Tests: delete through the same factory that opened the database.
-      await _factoryOverride!
+      await _factoryOverride
           .deleteDatabase('${dbPath}_training.db');
     } else {
       await deleteDatabase('${dbPath}_training.db');
