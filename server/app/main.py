@@ -84,7 +84,7 @@ def create_app(override_settings: Settings | None = None,
             "normalizer": settings.normalizer_backend,
             "tts": settings.tts_backend,
             "tts_ready": services.tts.ready if services else False,
-            "auth": True,
+            "auth": bool(settings.device_token),
         }
 
     # One rate limiter per app instance: reconnecting must not reset the

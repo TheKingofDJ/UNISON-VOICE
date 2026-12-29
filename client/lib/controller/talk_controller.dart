@@ -95,6 +95,12 @@ class TalkController extends ChangeNotifierBase {
     return _router.liveHeardText;
   }
 
+  /// False between the press and the first real audio frame: the UI must
+  /// not claim "Ich höre zu" while the microphone is still opening (the
+  /// first frames can arrive up to seconds after recording began).
+  bool _micReady = false;
+  bool get micReady => _micReady;
+
   /// Latest amplitude level (0..1) — drives the sine wave while listening.
   double get level => _amplitudes.isEmpty ? 0.0 : _amplitudes.last;
   Future<TranscriptResult> get resultFuture =>
@@ -126,6 +132,10 @@ class TalkController extends ChangeNotifierBase {
         _micOpen = true;
         endpointer?.reset();
         _captureSub = sink.stream.listen((frame) {
+          if (!_micReady) {
+            _micReady = true;
+            notifyListeners();
+          }
           _router.recordFrame(frame);
           final level = amplitudeOfPcm(frame);
           _amplitudes.add(level);
@@ -137,6 +147,7 @@ class TalkController extends ChangeNotifierBase {
       // Synthetic source (tests, web demo without mic permission): amplitude
       // frames every 90 ms keep the sine wave moving while the button is held.
       final random = Random();
+      _micReady = true; // synthetic frames are immediate
       // First frame lands immediately so the waveform starts without dead time.
       _router.recordFrame(Uint8List.fromList(List.generate(3200, (_) => random.nextInt(256))));
       _amplitudes.add(0.3 + random.nextDouble() * 0.6);

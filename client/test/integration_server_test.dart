@@ -41,6 +41,7 @@ final _python = Platform.environment['UNISON_PYTHON'] ?? 'python';
 
 Directory? _dataDir;
 Process? _server;
+final _serverLog = <String>[];
 int _port = 0;
 late String _adminPassword;
 late String _inviteCode;
@@ -86,6 +87,10 @@ Future<void> _startServer() async {
     workingDirectory: serverDir.path,
     environment: {'UNISON_DATA_DIR': _dataDir!.path},
   );
+  // Drain the server output: an undrained pipe can block the child, and the
+  // tail explains server-side failures.
+  _server!.stdout.transform(systemEncoding.decoder).listen(_serverLog.add);
+  _server!.stderr.transform(systemEncoding.decoder).listen(_serverLog.add);
   // Fail (not skip) if the server never comes up.
   final deadline = DateTime.now().add(const Duration(seconds: 30));
   while (true) {
@@ -160,6 +165,16 @@ void main() {
   });
 
   tearDownAll(() async {
+    if (_serverLog.isNotEmpty) {
+      // ignore: avoid_print
+      print('--- server log tail ---');
+      // ignore: avoid_print
+      for (final line
+          in _serverLog.skip(_serverLog.length > 30 ? _serverLog.length - 30 : 0)) {
+        // ignore: avoid_print
+        print(line);
+      }
+    }
     await _stopServer();
     sys.HttpOverrides.global = _savedOverrides;
   });

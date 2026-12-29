@@ -43,7 +43,9 @@ class WebSocketConnection implements SocketConnection {
         _controller.addError(ServerErrorException('socket_closed'));
       },
     );
-    await channel.ready;
+    // A stalled handshake must not hang the session start forever: the
+    // router falls back to offline when this throws.
+    await channel.ready.timeout(const Duration(seconds: 30));
   }
 
   @override

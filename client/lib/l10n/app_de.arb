@@ -12,6 +12,7 @@
   "consentDecline": "Nicht erlauben",
   "talkTitle": "Sprechen",
   "holdToTalk": "Halten zum Sprechen",
+  "waitingForMic": "Mikrofon startet …",
   "listening": "Ich höre zu …",
   "processing": "Ich verarbeite …",
   "offlineBadge": "Offline-Modus — geringere Erkennung",
