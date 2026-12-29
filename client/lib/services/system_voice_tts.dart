@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'dart:async';
+
 import 'package:flutter_tts/flutter_tts.dart';
 
 import 'offline_service.dart';
@@ -10,7 +12,9 @@ class PlatformSystemVoiceTts implements SpeechOutput {
   final FlutterTts _tts = FlutterTts();
 
   PlatformSystemVoiceTts() {
-    _tts.setLanguage('de-DE');
+    // Best effort: on the VM (tests) and before the plugin is ready these
+    // calls throw; the errors must not surface as unrelated test failures.
+    unawaited(_tts.setLanguage('de-DE').catchError((_) {}));
     _tts.setStartHandler(() => _speaking = true);
     _tts.setCompletionHandler(() => _speaking = false);
     _tts.setCancelHandler(() => _speaking = false);

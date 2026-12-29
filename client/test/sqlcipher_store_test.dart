@@ -73,7 +73,7 @@ void _trainingTests() {
     final training = MemoryTrainingStore(retentionLimit: 3);
     for (var i = 0; i < 5; i++) {
       await training.addSample(TrainingSample(
-        id: 'sample-\$i',
+        id: 'sample-$i',
         pseudonym: 'pilot01',
         transcript: 'roh$i',
         correction: 'Korrigiert $i',

@@ -44,7 +44,11 @@ class _SlowRouter implements ServiceRouterProtocol {
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
-      invocation.isMethod ? Future<void>.value() : null;
+      invocation.isMethod ? Future<void>.value() : null;  @override
+  Uint8List? takeTurnPcm() => null;
+
+  @override
+  void discardTurnPcm() {}
 }
 
 Uint8List _pcm(int value, int ms) => (Int16List(16 * ms)

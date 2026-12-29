@@ -13,9 +13,13 @@ import 'audio_capture.dart';
 /// Device behaviour is verified in the device phase; the interface contract
 /// and the synthetic implementation carry the tests.
 class RecordAudioCapture implements AudioCapture {
-  RecordAudioCapture({AudioRecorder? recorder}) : _recorder = recorder ?? AudioRecorder();
+  RecordAudioCapture({AudioRecorder? recorder}) : _injected = recorder;
 
-  final AudioRecorder _recorder;
+  // Lazy: the record package's constructor talks to the platform channel
+  // asynchronously — on the VM (tests) that surfaces as an unhandled
+  // MissingPluginException attributed to an unrelated later test.
+  AudioRecorder? _injected;
+  AudioRecorder get _recorder => _injected ??= AudioRecorder();
   StreamSubscription<Uint8List>? _subscription;
 
   @override

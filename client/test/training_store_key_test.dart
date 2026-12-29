@@ -94,16 +94,16 @@ void _keyTests() {
   group('deleteAll (item 3)', () {
     test('MemoryTrainingStore: every pseudonym, audio included', () async {
       final store = MemoryTrainingStore();
-      final audioDeletions = <String>[];
-      store.audioDeleter = (ref) => audioDeletions.add(ref);
-      await store.addSample(_sample('p1', audioRef: 'a1'));
-      await store.addSample(_sample('p2', audioRef: 'a2'));
-      await store.attachAudioRef('s-p1', 'a1');
+      await store.addSample(_sample('p1'));
+      await store.addSample(_sample('p2'));
+      await store.saveAudio('p1-id', Uint8List.fromList([1]));
+      await store.saveAudio('p2-id', Uint8List.fromList([2]));
 
       await store.deleteAll();
 
       expect(await store.sampleCount(), 0);
-      expect(audioDeletions, containsAll(['a1', 'a2']));
+      expect(await store.loadAudio('p1-id'), isNull);
+      expect(await store.loadAudio('p2-id'), isNull);
     });
 
     test('SqlcipherTrainingStore.deleteAll closes and deletes the DB file',
@@ -141,8 +141,6 @@ class _FakeTrainingStore implements PersonalProfileStore {
   @override
   Future<void> addSample(TrainingSample sample) async {}
 
-  @override
-  Future<void> attachAudioRef(String sampleId, String audioRef) async {}
 
   @override
   Future<void> close() async {}
@@ -150,14 +148,20 @@ class _FakeTrainingStore implements PersonalProfileStore {
   @override
   Future<void> deleteAllForUser(String pseudonym) async {}
 
+
+
   @override
-  set audioDeleter(void Function(String audioRef) deleter) {}
+  Future<void> saveAudio(String sampleId, Uint8List pcm) async {}
+
+  @override
+  Future<Uint8List?> loadAudio(String sampleId) async => null;
+
+  @override
+  Future<void> deleteAllAudio() async {}
 
   @override
   Future<void> deleteAll() async {}
 
-  @override
-  Future<void> deleteAudio(String audioRef) async {}
 
   @override
   Future<void> deleteSample(String id) async {}

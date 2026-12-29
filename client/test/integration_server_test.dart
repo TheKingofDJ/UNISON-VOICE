@@ -361,7 +361,6 @@ void main() {
           tts: _SilentTts(),
         ),
         connectivity: _AlwaysOnline(),
-        ackTimeout: const Duration(seconds: 10),
         deviceToken: 'e' * 64,
       );
       await router.startSession(cloudConsent: true);
@@ -413,7 +412,6 @@ void main() {
         ),
         offline: offline,
         connectivity: _AlwaysOnline(),
-        ackTimeout: const Duration(seconds: 2),
         deviceToken: 'd' * 64,
       );
       await router.startSession(cloudConsent: true);
@@ -446,7 +444,6 @@ void main() {
                 tts: _SilentTts(),
               ),
               connectivity: _AlwaysOnline(),
-              ackTimeout: const Duration(seconds: 10),
               deviceToken: 'f' * 64,
             ),
             cloudConsent: consent,

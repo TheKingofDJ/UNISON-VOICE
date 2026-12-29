@@ -19,10 +19,13 @@ class SqlcipherTrainingStore implements PersonalProfileStore {
     required this.dbPath,
     required this.key,
     this.retentionLimit = maxTrainingSamples,
+    this.maxAudioBytes = maxStoredAudioBytes,
+    DatabaseFactory? databaseFactoryOverride,
     Future<void> Function()? closeHook,
     Future<void> Function()? deleteFileHook,
   })  : _closeHook = closeHook,
-        _deleteFileHook = deleteFileHook;
+        _deleteFileHook = deleteFileHook,
+        _factoryOverride = databaseFactoryOverride;
 
   /// Injectable so tests can verify close/delete without SQLCipher on the VM.
   Future<void> Function()? _closeHook;
@@ -32,22 +35,36 @@ class SqlcipherTrainingStore implements PersonalProfileStore {
   final String key;
   final int retentionLimit;
 
+  /// Cap on total stored audio bytes (oldest dropped first).
+  final int maxAudioBytes;
+  final DatabaseFactory? _factoryOverride;
+
   late final Database db;
   bool _opened = false;
 
   Future<void> open() async {
-    db = await openDatabase(
-      '${dbPath}_training.db',
-      password: key,
-      version: 1,
-      onCreate: (db, version) async {
-        await db.execute(
-          'CREATE TABLE training_samples ('
-          'id TEXT PRIMARY KEY, pseudonym TEXT, transcript TEXT, correction TEXT,'
-          'consent_version TEXT, captured_at TEXT, audio_ref TEXT)',
-        );
-      },
-    );
+    final factory = _factoryOverride;
+    if (factory == null) {
+      db = await openDatabase(
+        '${dbPath}_training.db',
+        password: key,
+        version: trainingDbVersion,
+        onCreate: (db, version) async => await createTrainingSchemaV2(db),
+        onUpgrade: (db, from, to) async =>
+            await upgradeTrainingSchema(db, from, to),
+      );
+    } else {
+      // The plain factory (tests) has no version migration plumbing: run the
+      // schema helpers directly — they are idempotent.
+      db = await factory.openDatabase('${dbPath}_training.db');
+      final from = await db.getVersion();
+      if (from == 0) {
+        await createTrainingSchemaV2(db);
+      } else {
+        await upgradeTrainingSchema(db, from, trainingDbVersion);
+      }
+      await db.setVersion(trainingDbVersion);
+    }
     _opened = true;
   }
 
@@ -72,6 +89,7 @@ class SqlcipherTrainingStore implements PersonalProfileStore {
         await deleteSample(row['id'] as String);
       }
     }
+    await _enforceAudioCap();
   }
 
   @override
@@ -96,45 +114,37 @@ class SqlcipherTrainingStore implements PersonalProfileStore {
 
   @override
   Future<void> deleteSample(String id) async {
-    final rows = await db.query('training_samples',
-        where: 'id = ?', columns: ['audio_ref']);
-    final audioRef = rows.isEmpty ? null : rows.first['audio_ref'] as String?;
-    // File first: if it fails, the row still names it and a retry works.
-    if (audioRef != null) await deleteAudio(audioRef);
+    await db.delete('audio_blobs', where: 'sample_id = ?', whereArgs: [id]);
     await db.delete('training_samples', where: 'id = ?', whereArgs: [id]);
   }
 
   @override
   Future<void> deleteAllForUser(String pseudonym) async {
-    final rows = await db.query('training_samples',
-        where: 'pseudonym = ?', columns: ['audio_ref']);
-    for (final row in rows) {
-      final ref = row['audio_ref'] as String?;
-      if (ref != null) await deleteAudio(ref);
+    final ids = [
+      for (final row in await db.query('training_samples',
+          where: 'pseudonym = ?', columns: ['id']))
+        row['id'] as String,
+    ];
+    for (final id in ids) {
+      await db.delete('audio_blobs', where: 'sample_id = ?', whereArgs: [id]);
     }
     await db.delete('training_samples', where: 'pseudonym = ?', whereArgs: [pseudonym]);
   }
 
   @override
-  Future<void> attachAudioRef(String sampleId, String audioRef) async {
-    await db.update('training_samples', {'audio_ref': audioRef},
-        where: 'id = ?', whereArgs: [sampleId]);
-  }
-
-  @override
   Future<void> deleteAll() async {
     if (_opened) {
-      final refs = await db.query('training_samples', columns: ['audio_ref']);
-      for (final row in refs) {
-        final ref = row['audio_ref'] as String?;
-        if (ref != null) await deleteAudio(ref);
-      }
+      await db.delete('audio_blobs');
       await db.delete('training_samples');
     }
     await close();
     final deleteFile = _deleteFileHook;
     if (deleteFile != null) {
       await deleteFile();
+    } else if (_factoryOverride != null) {
+      // Tests: delete through the same factory that opened the database.
+      await _factoryOverride!
+          .deleteDatabase('${dbPath}_training.db');
     } else {
       await deleteDatabase('${dbPath}_training.db');
     }
@@ -151,15 +161,45 @@ class SqlcipherTrainingStore implements PersonalProfileStore {
   }
 
   @override
-  Future<void> deleteAudio(String audioRef) async {
-    // Audio files live in the app-private dir; the app shell injects
-    // deleteAudioFile, tests inject their own.
-    await _audioDeleter?.call(audioRef);
+  Future<void> saveAudio(String sampleId, Uint8List pcm) async {
+    await db.insert('audio_blobs',
+        {'sample_id': sampleId, 'pcm': pcm},
+        conflictAlgorithm: ConflictAlgorithm.replace);
+    await _enforceAudioCap();
   }
 
-  FutureOr<void> Function(String audioRef)? _audioDeleter;
-  set audioDeleter(FutureOr<void> Function(String audioRef) deleter) =>
-      _audioDeleter = deleter;
+  @override
+  Future<Uint8List?> loadAudio(String sampleId) async {
+    final rows = await db.query('audio_blobs',
+        where: 'sample_id = ?', whereArgs: [sampleId], columns: ['pcm']);
+    if (rows.isEmpty) return null;
+    return rows.first['pcm'] as Uint8List?;
+  }
+
+  @override
+  Future<void> deleteAllAudio() async {
+    if (_opened) await db.delete('audio_blobs');
+  }
+
+  /// Total stored audio over the cap: drop the oldest samples (with their
+  /// audio) first.
+  Future<void> _enforceAudioCap() async {
+    var total = await _audioBytes();
+    while (total > maxAudioBytes) {
+      final oldest = await db.query('training_samples',
+          orderBy: 'captured_at ASC', limit: 1, columns: ['id']);
+      if (oldest.isEmpty) break;
+      final id = oldest.first['id'] as String;
+      await deleteSample(id);
+      total = await _audioBytes();
+    }
+  }
+
+  Future<int> _audioBytes() async {
+    final rows = await db.rawQuery(
+        'SELECT COALESCE(SUM(LENGTH(pcm)), 0) AS total FROM audio_blobs');
+    return (rows.first['total'] as int?) ?? 0;
+  }
 
   @override
   Future<Uint8List> exportAll(String pseudonym) async {
@@ -183,20 +223,27 @@ class MemoryTrainingStore implements PersonalProfileStore {
   final List<TrainingSample> _samples = [];
   final Map<String, Uint8List> _audio = {};
   final int retentionLimit;
+  final int maxAudioBytes;
 
-  MemoryTrainingStore({this.retentionLimit = maxTrainingSamples});
-
-  FutureOr<void> Function(String audioRef)? _audioDeleter;
-  set audioDeleter(FutureOr<void> Function(String audioRef) deleter) =>
-      _audioDeleter = deleter;
+  MemoryTrainingStore(
+      {this.retentionLimit = maxTrainingSamples,
+      this.maxAudioBytes = maxStoredAudioBytes});
 
   @override
   Future<void> addSample(TrainingSample sample) async {
     _samples.add(sample);
     if (_samples.length > retentionLimit) {
-      final ref = _samples.first.audioRef;
-      if (ref != null) await deleteAudio(ref);
-      _samples.removeAt(0);
+      await deleteSample(_samples.first.id);
+    }
+    await _enforceAudioCap();
+  }
+
+  /// Total stored audio over the cap: drop the oldest samples first.
+  Future<void> _enforceAudioCap() async {
+    var total = _audio.values.fold<int>(0, (sum, b) => sum + b.length);
+    while (total > maxAudioBytes && _samples.isNotEmpty) {
+      await deleteSample(_samples.first.id);
+      total = _audio.values.fold<int>(0, (sum, b) => sum + b.length);
     }
   }
 
@@ -208,8 +255,7 @@ class MemoryTrainingStore implements PersonalProfileStore {
 
   @override
   Future<void> deleteSample(String id) async {
-    final ref = _samples.where((s) => s.id == id).map((s) => s.audioRef).firstOrNull;
-    if (ref != null) await deleteAudio(ref);
+    _audio.remove(id);
     _samples.removeWhere((s) => s.id == id);
   }
 
@@ -226,10 +272,6 @@ class MemoryTrainingStore implements PersonalProfileStore {
 
   @override
   Future<void> deleteAll() async {
-    final refs = _samples.map((s) => s.audioRef).whereType<String>().toList();
-    for (final ref in refs) {
-      await deleteAudio(ref);
-    }
     _samples.clear();
     _audio.clear();
   }
@@ -238,16 +280,17 @@ class MemoryTrainingStore implements PersonalProfileStore {
   Future<void> close() async {}
 
   @override
-  Future<void> deleteAudio(String audioRef) async {
-    _audio.remove(audioRef);
-    await _audioDeleter?.call(audioRef);
+  Future<void> saveAudio(String sampleId, Uint8List pcm) async {
+    _audio[sampleId] = pcm;
+    await _enforceAudioCap();
   }
 
   @override
-  Future<void> attachAudioRef(String sampleId, String audioRef) async {
-    _audio[audioRef] = Uint8List.fromList([1]);
-    final index = _samples.indexWhere((s) => s.id == sampleId);
-    if (index >= 0) _samples[index] = _samples[index].withAudioRef(audioRef);
+  Future<Uint8List?> loadAudio(String sampleId) async => _audio[sampleId];
+
+  @override
+  Future<void> deleteAllAudio() async {
+    _audio.clear();
   }
 
   @override
@@ -356,5 +399,33 @@ Future<void> _deleteDatabaseFiles(String path) async {
   for (final suffix in ['', '-journal', '-wal', '-shm']) {
     final file = File('$path$suffix');
     if (file.existsSync()) await file.delete();
+  }
+}
+
+/// Schema version of the training database. v2 adds the encrypted
+/// audio_blobs table (audio lives in the database, never as loose files).
+const int trainingDbVersion = 2;
+
+const String _trainingSamplesSchema =
+    'CREATE TABLE IF NOT EXISTS training_samples ('
+    'id TEXT PRIMARY KEY, pseudonym TEXT, transcript TEXT, correction TEXT,'
+    'consent_version TEXT, captured_at TEXT, audio_ref TEXT)';
+
+const String _audioBlobsSchema =
+    'CREATE TABLE IF NOT EXISTS audio_blobs ('
+    'sample_id TEXT PRIMARY KEY, pcm BLOB NOT NULL)';
+
+/// Fresh installs get the full v2 schema directly.
+Future<void> createTrainingSchemaV2(Database db) async {
+  await db.execute(_trainingSamplesSchema);
+  await db.execute(_audioBlobsSchema);
+}
+
+/// Existing installs upgrade step by step; v1 databases gain the
+/// audio_blobs table and keep their rows.
+Future<void> upgradeTrainingSchema(Database db, int from, int to) async {
+  if (from < 2 && to >= 2) {
+    await db.execute('CREATE TABLE IF NOT EXISTS audio_blobs ('
+        'sample_id TEXT PRIMARY KEY, pcm BLOB NOT NULL)');
   }
 }

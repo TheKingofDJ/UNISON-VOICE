@@ -60,7 +60,6 @@ void main() {
       cloud: cloud,
       offline: offline,
       connectivity: _FakeConnectivity(true),
-      ackTimeout: const Duration(milliseconds: 50),
     );
     await router.startSession(cloudConsent: false);
     expect(offline.started, 1);
@@ -74,7 +73,6 @@ void main() {
       cloud: cloud,
       offline: offline,
       connectivity: _FakeConnectivity(true),
-      ackTimeout: const Duration(milliseconds: 50),
     );
     await router.startSession(cloudConsent: true);
     expect(cloud.started, 1);
@@ -88,7 +86,6 @@ void main() {
       cloud: cloud,
       offline: offline,
       connectivity: _FakeConnectivity(false),
-      ackTimeout: const Duration(milliseconds: 50),
     );
     await router.startSession(cloudConsent: true);
     expect(offline.started, 1);
@@ -101,7 +98,6 @@ void main() {
         cloud: _FakeService('cloud'),
         offline: _FakeService('offline'),
         connectivity: _FakeConnectivity(online),
-        ackTimeout: const Duration(milliseconds: 50),
       );
       await router.startSession(cloudConsent: consent);
       final result = await router.completeUtterance(cloudConsent: consent);
@@ -114,7 +110,6 @@ void main() {
       cloud: _RefusingService('cloud', neverCompletes: true),
       offline: _FakeService('offline'),
       connectivity: _FakeConnectivity(true),
-      ackTimeout: const Duration(milliseconds: 50),
     );
     await router.startSession(cloudConsent: true);
     router.recordFrame(Uint8List.fromList([1, 2, 3]));
@@ -131,7 +126,6 @@ void main() {
       cloud: cloud,
       offline: offline,
       connectivity: _FakeConnectivity(true),
-      ackTimeout: const Duration(milliseconds: 40),
     );
     final frame = Uint8List.fromList(List.generate(3200, (i) => i % 256));
     router.recordFrame(frame); // shadow buffer keeps a local copy
@@ -148,7 +142,6 @@ void main() {
       cloud: cloud,
       offline: offline,
       connectivity: _FakeConnectivity(true),
-      ackTimeout: const Duration(seconds: 5),
     );
     router.recordFrame(Uint8List.fromList([1, 2, 3]));
     final result = await router.completeUtterance(cloudConsent: true);
@@ -161,7 +154,6 @@ void main() {
       cloud: _TimedService(Duration.zero),
       offline: _TimedService(Duration.zero),
       connectivity: _FakeConnectivity(true),
-      ackTimeout: const Duration(milliseconds: 1200),
     );
     expect(router.ackTimeout, const Duration(seconds: 10),
         reason: 'v2.1: no fixed 1200 ms; measure instead');
@@ -172,7 +164,6 @@ void main() {
       cloud: _TimedService(const Duration(milliseconds: 300)),
       offline: _TimedService(Duration.zero),
       connectivity: _FakeConnectivity(true),
-      ackTimeout: const Duration(milliseconds: 1200),
     );
     await router.startSession(cloudConsent: true);
     await router.completeUtterance(cloudConsent: true); // records ~300 ms

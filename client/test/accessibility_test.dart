@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -44,6 +45,12 @@ class _StubRouter implements ServiceRouterProtocol {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
+
+  @override
+  Uint8List? takeTurnPcm() => null;
+
+  @override
+  void discardTurnPcm() {}
 }
 
 /// Screen-reader contract on a phone: every control has a spoken label and

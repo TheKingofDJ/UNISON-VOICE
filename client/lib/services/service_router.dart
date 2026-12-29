@@ -22,7 +22,6 @@ class ServiceRouter implements ServiceRouterProtocol {
     required SpeechTranslationService cloud,
     required SpeechTranslationService offline,
     required ConnectivityProbe connectivity,
-    required Duration ackTimeout,
     this.deviceToken = '',
     this.glossary = const [],
     this.correctionPairs = const [],
@@ -49,8 +48,13 @@ class ServiceRouter implements ServiceRouterProtocol {
 
   final List<Uint8List> _shadow = [];
 
+  /// The completed turn's audio, kept with its result until it is saved
+  /// (confirmation), discarded (cancel), or a new turn begins.
+  Uint8List? _turnPcm;
+
   // v2.1 §16: the offline-cutover timeout is measured against real server
-  // response times, not fixed. Before any measurement we stay generous.
+  // response times, not fixed. Before any measurement the constructor's
+  // guard applies (session.dart: generous; tests: short).
   static const _defaultAckTimeout = Duration(seconds: 10);
   final List<Duration> _cloudLatencies = [];
 
@@ -121,6 +125,7 @@ class ServiceRouter implements ServiceRouterProtocol {
             .finishUtterance()
             .timeout(ackTimeout, onTimeout: () => throw TimeoutException('cloud ack'));
         _cloudLatencies.add(DateTime.now().difference(startedAt));
+        _turnPcm = _joinFrames(_shadow);
         _shadow.clear();
         return RoutedUtterance(result: result, source: UtteranceSource.cloud);
       } on Exception {
@@ -162,8 +167,30 @@ class ServiceRouter implements ServiceRouterProtocol {
     for (final frame in _shadow) {
       _offline.addFrame(frame);
     }
+    _turnPcm = _joinFrames(_shadow);
     _shadow.clear();
     return _offline.finishUtterance();
+  }
+
+  /// The completed turn's audio (all recorded frames joined), or null when
+  /// there is none or it was already taken/discarded. Taking clears it.
+  @override
+  Uint8List? takeTurnPcm() {
+    final pcm = _turnPcm;
+    _turnPcm = null;
+    return pcm;
+  }
+
+  /// Drop the held copy without saving (cancel path).
+  @override
+  void discardTurnPcm() => _turnPcm = null;
+
+  static Uint8List _joinFrames(List<Uint8List> frames) {
+    final out = BytesBuilder(copy: false);
+    for (final frame in frames) {
+      out.add(frame);
+    }
+    return out.toBytes();
   }
 
   Future<void> close() async {

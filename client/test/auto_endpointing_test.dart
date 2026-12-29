@@ -49,7 +49,11 @@ class _Router implements ServiceRouterProtocol {
   }
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
+  dynamic noSuchMethod(Invocation invocation) => Future<void>.value();  @override
+  Uint8List? takeTurnPcm() => null;
+
+  @override
+  void discardTurnPcm() {}
 }
 
 void main() {

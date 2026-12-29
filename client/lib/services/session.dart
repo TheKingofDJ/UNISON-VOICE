@@ -52,8 +52,7 @@ TalkController defaultTalkController({
   final router = ServiceRouter(
     cloud: cloud,
     offline: offline,
-    connectivity: buildProbe(healthUrl),
-    ackTimeout: const Duration(milliseconds: 1200), // v3 ACK guard (configurable)
+    connectivity: buildProbe(healthUrl), // v3 ACK guard (configurable)
     deviceToken: deviceToken,
     glossary: glossary,
     correctionPairs: correctionPairs,

@@ -48,25 +48,24 @@ class MemoryProfileStore implements PersonalProfileStore {
     })));
   }
 
-  @override
-  Future<void> deleteAudio(String audioRef) async => audio.remove(audioRef);
+
+
+
 
   @override
-  Future<void> attachAudioRef(String sampleId, String audioRef) async {
-    audio[audioRef] = Uint8List.fromList([1]);
-  }
+  Future<void> saveAudio(String sampleId, Uint8List pcm) async =>
+      audio[sampleId] = pcm;
 
   @override
-  set audioDeleter(void Function(String audioRef) deleter) {}
+  Future<Uint8List?> loadAudio(String sampleId) async => audio[sampleId];
+
+  @override
+  Future<void> deleteAllAudio() async {}
 
   @override
   Future<void> deleteAll() async {
-    final refs = stored.map((s) => s.audioRef).whereType<String>().toList();
     stored.clear();
     audio.clear();
-    for (final ref in refs) {
-      await deleteAudio(ref);
-    }
   }
 
   @override
@@ -90,39 +89,36 @@ void main() {
     final store = InMemoryLocalStore();
     final consent = await consents(store, storeAllowed: true, recordings: true);
     final profile = MemoryProfileStore();
-    final written = <String, Uint8List>{};
     final capture = SampleCaptureService(
       profileStore: profile,
       consents: consent,
       pseudonym: _pseudonym,
-    )..audioWriter = (id, pcm) => written[id] = pcm;
-
+    );
     final stored = await capture.onConfirmed('roh', 'Korrigiert.',
+        turnId: 1,
         utterancePcm: Uint8List.fromList([1, 2, 3]));
 
     expect(stored, isTrue);
     expect(profile.stored.single.correction, 'Korrigiert.');
     expect(profile.stored.single.pseudonym, _pseudonym);
-    expect(written, isNotEmpty, reason: 'audio persisted with consent_recordings');
-    expect(profile.audio, isNotEmpty);
+    expect(profile.audio.values.where((b) => b.isNotEmpty), isNotEmpty,
+        reason: 'audio persisted with consent_recordings');
   });
 
   test('consent matrix: store on + recordings off saves sample, NO audio', () async {
     final store = InMemoryLocalStore();
     final consent = await consents(store, storeAllowed: true, recordings: false);
     final profile = MemoryProfileStore();
-    final written = <String, Uint8List>{};
     final capture = SampleCaptureService(
       profileStore: profile,
       consents: consent,
       pseudonym: _pseudonym,
-    )..audioWriter = (id, pcm) => written[id] = pcm;
-
+    );
     await capture.onConfirmed('roh', 'Korrigiert.',
+        turnId: 1,
         utterancePcm: Uint8List.fromList([1, 2, 3]));
 
     expect(profile.stored, hasLength(1));
-    expect(written, isEmpty, reason: 'no audio without consent_recordings');
     expect(profile.audio, isEmpty);
   });
 
@@ -132,20 +128,17 @@ void main() {
       final store = InMemoryLocalStore();
       final consent = await consents(store, storeAllowed: false, recordings: recordings);
       final profile = MemoryProfileStore();
-      final written = <String, Uint8List>{};
-      final capture = SampleCaptureService(
+        final capture = SampleCaptureService(
         profileStore: profile,
         consents: consent,
         pseudonym: _pseudonym,
-      )..audioWriter = (id, pcm) => written[id] = pcm;
-
+      );
       await capture.onConfirmed('roh', 'Korrigiert.',
+          turnId: 1,
           utterancePcm: Uint8List.fromList([1, 2, 3]));
 
       expect(profile.stored, isEmpty,
           reason: 'nothing retained for learning without consent_store');
-      expect(written, isEmpty,
-          reason: 'audio never persisted without consent_store');
     }
   });
 

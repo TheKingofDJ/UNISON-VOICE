@@ -81,7 +81,6 @@ ServiceRouter _router(_CloudSpy cloud, _OfflineSpy offline) => ServiceRouter(
       cloud: cloud,
       offline: offline,
       connectivity: _Online(),
-      ackTimeout: const Duration(seconds: 10),
       deviceToken: 'a' * 64,
     );
 

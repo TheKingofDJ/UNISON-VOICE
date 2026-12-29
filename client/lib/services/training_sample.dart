@@ -65,14 +65,19 @@ abstract interface class PersonalProfileStore {
   Future<void> deleteAll();
 
   Future<Uint8List> exportAll(String pseudonym); // JSON bytes, text-only
-  Future<void> deleteAudio(String audioRef);
-  Future<void> attachAudioRef(String sampleId, String audioRef);
   Future<void> close();
 
-  /// Real file deletion for audio; injected by the app shell so the store
-  /// stays testable. Never a silent no-op in production.
-  set audioDeleter(FutureOr<void> Function(String audioRef) deleter);
+  /// Audio lives INSIDE the encrypted database (BLOB), never as a loose
+  /// file — encrypted at rest with the same key or not stored at all.
+  Future<void> saveAudio(String sampleId, Uint8List pcm);
+  Future<Uint8List?> loadAudio(String sampleId);
+  Future<void> deleteAllAudio();
 }
 
 /// Retention limit per user (oldest deleted first).
 const int maxTrainingSamples = 5000;
+
+/// Cap on TOTAL stored audio bytes; when it is exceeded, the oldest samples
+/// (with their audio) are dropped first. ~100 MB ≈ 100 clips of 30 s at
+/// 16 kHz mono s16le.
+const int maxStoredAudioBytes = 100 * 1024 * 1024;

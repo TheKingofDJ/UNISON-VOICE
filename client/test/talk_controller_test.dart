@@ -56,6 +56,12 @@ class _StubRouter implements ServiceRouterProtocol {
   Future<void> stopPlayback() async {}
 
   @override
+  @override
+  Uint8List? takeTurnPcm() => null;
+
+  @override
+  void discardTurnPcm() {}
+
   Future<void> close() async {}
 }
 

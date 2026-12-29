@@ -212,10 +212,7 @@ class _AppScopeState extends State<AppScope> {
               'using the memory store for this session.');
         }
       }
-      // Audio deletion must hit real files: audioRef names a file in the
-      // app's databases directory (where the capture phase will write it).
-      _training = (training ?? MemoryTrainingStore())
-        ..audioDeleter = deleteAudioFile;
+      _training = training ?? MemoryTrainingStore();
       // The device token drives the WebSocket session and the training
       // pseudonym — one identity, derived in one place. Guarded separately:
       // a platform-channel failure must never block the settings above.
