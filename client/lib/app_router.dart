@@ -23,6 +23,7 @@ import 'app_settings.dart';
 import 'services/api_config.dart' show apiBaseUrl;
 import 'services/audio_capture.dart';
 import 'services/device_identity.dart';
+import 'services/sample_capture.dart';
 import 'services/session.dart';
 import 'services/wav_player.dart';
 import 'ui/about_screen.dart';
@@ -47,6 +48,7 @@ class AppScope extends StatefulWidget {
       this.locale,
       this.player,
       this.capture,
+      this.training,
       this.auth});
 
   final LocalStore? store;
@@ -56,6 +58,9 @@ class AppScope extends StatefulWidget {
 
   /// Injectable for tests; null uses the real microphone.
   final AudioCapture? capture;
+
+  /// Injectable training store for tests; null opens the real one.
+  final PersonalProfileStore? training;
 
   /// Injectable for tests; null builds the real service.
   final AuthService? auth;
@@ -70,6 +75,7 @@ class _AppScopeState extends State<AppScope> {
   ConsentController? _consent;
   LocaleController? _locale;
   TalkController? _activeTalk;
+  SampleCaptureService? _capture;
   Object? _storeError;
   AuthService? _auth;
   PersonalProfileStore? _training;
@@ -138,6 +144,9 @@ class _AppScopeState extends State<AppScope> {
       // The restored decision counts as decided: a signed-in returning user
       // must not see the consent gate again after a refresh.
       onboardingDone = true;
+      // A server sync that says revoked is enforced at once (the listener
+      // only sees live transitions).
+      await _capture?.reconcileConsents();
       setState(() => _consentReminder = false);
     } else {
       setState(() => _consentReminder = true);
@@ -216,10 +225,13 @@ class _AppScopeState extends State<AppScope> {
               'using the memory store for this session.');
         }
       }
-      _training = training ?? MemoryTrainingStore();
+      _training = widget.training ?? training ?? MemoryTrainingStore();
+      // One capture service for the whole app: it watches the consent
+      // controller and stores confirmed output with its audio.
       // The device token drives the WebSocket session and the training
-      // pseudonym — one identity, derived in one place. Guarded separately:
-      // a platform-channel failure must never block the settings above.
+      // pseudonym — one identity, derived in one place. It MUST be loaded
+      // before the capture service: stored samples carry the pseudonym as
+      // their identity (GDPR data-subject rights).
       try {
         final token = await DeviceIdentity(SecureKeyValueStore()).deviceToken();
         _deviceToken = token;
@@ -227,6 +239,16 @@ class _AppScopeState extends State<AppScope> {
       } on Exception {
         _pseudonym = 'unknown';
       }
+      _capture = SampleCaptureService(
+        profileStore: _training!,
+        consents: _consent!,
+        pseudonym: _pseudonym,
+      );
+      _capture!.listenToConsents();
+      // Reconcile at startup: a consent revocation that happened while the
+      // app was not running is enforced now (the edge-triggered listener
+      // only sees live transitions).
+      await _capture!.reconcileConsents();
       // Sessions logged out while offline are revoked as soon as possible.
       unawaited(_authService().flushPendingRevocations());
     } catch (e) {
@@ -352,12 +374,23 @@ class _AppScopeState extends State<AppScope> {
               mode: talk.outputMode,
               player: player,
               onSpeak: (text) async {
+                // Save the confirmed output once per turn, with the turn's
+                // audio — concurrently, never delaying Speak (Z-20).
+                final pcm = talk.takeTurnPcm();
+                unawaited(_capture!.onConfirmed(result.raw, text,
+                    turnId: talk.turn, utterancePcm: pcm));
                 // v2.1 round trip: the bytes play through the WavPlayer.
                 return talk.synthesize(text);
               },
               onStopPlatformVoice: () => talk.stopPlayback(),
-              onCancel: () => router.pop(),
-              onBack: () => router.pop(),
+              onCancel: () {
+                talk.discardTurnPcm(); // Cancel: the audio is not saved
+                router.pop();
+              },
+              onBack: () {
+                talk.discardTurnPcm();
+                router.pop();
+              },
             );
           },
         ),

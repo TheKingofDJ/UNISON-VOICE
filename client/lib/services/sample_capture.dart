@@ -56,13 +56,39 @@ class SampleCaptureService {
 
   /// Reacts to consent changes: withdrawing the recordings consent deletes
   /// the stored audio; withdrawing the storage consent deletes samples and
-  /// audio (Art. 7(3): revocation must be as easy as granting).
+  /// audio (Art. 7(3): revocation must be as easy as granting). Only real
+  /// on→off transitions act — never the initial load or a re-sync. The
+  /// database stays open and usable (rows are cleared, not the file).
+  /// Enforces the CURRENT consent state once: a revocation that happened
+  /// while the app was not running (or before this service existed) is
+  /// applied at startup instead of being missed by the edge-triggered
+  /// listener.
+  Future<void> reconcileConsents() async {
+    if (!consents.storeAllowed) {
+      await profileStore.clearSamples();
+    } else if (!consents.recordingsAllowed) {
+      await profileStore.deleteAllAudio();
+    }
+  }
+
   void listenToConsents() {
+    // The baseline is the state at registration (after the initial load):
+    // only a real on→off transition purges, never the load or a re-sync
+    // that arrives with the same values.
+    var hadStore = consents.storeAllowed;
+    var hadRecordings = consents.recordingsAllowed;
     consents.addListener(() async {
-      if (!consents.storeAllowed) {
-        await profileStore.deleteAll();
-      } else if (!consents.recordingsAllowed) {
-        await profileStore.deleteAllAudio();
+      final storeNow = consents.storeAllowed;
+      final recordingsNow = consents.recordingsAllowed;
+      try {
+        if (hadStore && !storeNow) {
+          await profileStore.clearSamples();
+        } else if (hadRecordings && !recordingsNow) {
+          await profileStore.deleteAllAudio();
+        }
+      } finally {
+        hadStore = storeNow;
+        hadRecordings = recordingsNow;
       }
     });
   }

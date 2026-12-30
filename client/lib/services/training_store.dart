@@ -181,6 +181,14 @@ class SqlcipherTrainingStore implements PersonalProfileStore {
     if (_opened) await db.delete('audio_blobs');
   }
 
+  @override
+  Future<void> clearSamples() async {
+    if (_opened) {
+      await db.delete('audio_blobs');
+      await db.delete('training_samples');
+    }
+  }
+
   /// Total stored audio over the cap: drop the oldest samples (with their
   /// audio) first.
   Future<void> _enforceAudioCap() async {
@@ -228,6 +236,9 @@ class MemoryTrainingStore implements PersonalProfileStore {
   MemoryTrainingStore(
       {this.retentionLimit = maxTrainingSamples,
       this.maxAudioBytes = maxStoredAudioBytes});
+
+  /// Test visibility: how many audio blobs are currently stored.
+  int get audioLength => _audio.length;
 
   @override
   Future<void> addSample(TrainingSample sample) async {
@@ -290,6 +301,12 @@ class MemoryTrainingStore implements PersonalProfileStore {
 
   @override
   Future<void> deleteAllAudio() async {
+    _audio.clear();
+  }
+
+  @override
+  Future<void> clearSamples() async {
+    _samples.clear();
     _audio.clear();
   }
 

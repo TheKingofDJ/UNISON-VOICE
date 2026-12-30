@@ -101,8 +101,10 @@ class TalkController extends ChangeNotifierBase {
   bool _micReady = false;
   bool get micReady => _micReady;
 
-  /// Turns are counted per press; the sample capture uses the id to save at
-  /// most once per turn.
+  /// Turn IDs are unique across ALL talk controllers (a library-level
+  /// counter): the sample capture's once-per-turn guard must never swallow
+  /// a second session's first turn.
+  static int _globalTurnCounter = 0;
   int get turn => _turn;
 
   /// Latest amplitude level (0..1) — drives the sine wave while listening.
@@ -113,7 +115,8 @@ class TalkController extends ChangeNotifierBase {
   Future<void> startListening() async {
     if (_state == TalkState.listening) return;
     final previousRelease = _released;
-    final turn = ++_turn;
+    final turn = ++_globalTurnCounter;
+    _turn = turn;
     _state = TalkState.listening;
     notifyListeners();
     try {
