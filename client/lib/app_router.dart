@@ -135,6 +135,9 @@ class _AppScopeState extends State<AppScope> {
       // The restored decision counts as decided: a signed-in returning user
       // must not see the consent gate again after a refresh.
       onboardingDone = true;
+      // A server sync that says revoked is enforced at once (the listener
+      // only sees live transitions).
+      await _capture?.reconcileConsents();
       setState(() => _consentReminder = false);
     } else {
       setState(() => _consentReminder = true);
@@ -220,15 +223,10 @@ class _AppScopeState extends State<AppScope> {
       _training = widget.training ?? training ?? MemoryTrainingStore();
       // One capture service for the whole app: it watches the consent
       // controller and stores confirmed output with its audio.
-      _capture = SampleCaptureService(
-        profileStore: _training!,
-        consents: _consent!,
-        pseudonym: _pseudonym,
-      );
-      _capture!.listenToConsents();
       // The device token drives the WebSocket session and the training
-      // pseudonym — one identity, derived in one place. Guarded separately:
-      // a platform-channel failure must never block the settings above.
+      // pseudonym — one identity, derived in one place. It MUST be loaded
+      // before the capture service: stored samples carry the pseudonym as
+      // their identity (GDPR data-subject rights).
       try {
         final token = await DeviceIdentity(SecureKeyValueStore()).deviceToken();
         _deviceToken = token;
@@ -236,6 +234,16 @@ class _AppScopeState extends State<AppScope> {
       } on Exception {
         _pseudonym = 'unknown';
       }
+      _capture = SampleCaptureService(
+        profileStore: _training!,
+        consents: _consent!,
+        pseudonym: _pseudonym,
+      );
+      _capture!.listenToConsents();
+      // Reconcile at startup: a consent revocation that happened while the
+      // app was not running is enforced now (the edge-triggered listener
+      // only sees live transitions).
+      await _capture!.reconcileConsents();
       // Sessions logged out while offline are revoked as soon as possible.
       unawaited(_authService().flushPendingRevocations());
     } catch (e) {
@@ -361,9 +369,6 @@ class _AppScopeState extends State<AppScope> {
                 // Save the confirmed output once per turn, with the turn's
                 // audio — concurrently, never delaying Speak (Z-20).
                 final pcm = talk.takeTurnPcm();
-                // ignore: avoid_print
-                print('DBG onSpeak pcm=${pcm?.length} turn=${talk.turn} '
-                    'capture=$_capture');
                 unawaited(_capture!.onConfirmed(result.raw, text,
                     turnId: talk.turn, utterancePcm: pcm));
                 // v2.1 round trip: the bytes play through the WavPlayer.

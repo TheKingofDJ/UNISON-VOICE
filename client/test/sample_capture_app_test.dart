@@ -9,6 +9,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:unison_voice/app_router.dart';
@@ -72,6 +73,9 @@ void main() {
   late ConsentController consent;
 
   setUp(() {
+    // The device-token read must complete in the test binding (AppScope
+    // loads the identity before it builds the capture service).
+    FlutterSecureStorage.setMockInitialValues({});
     consentStore = InMemoryLocalStore();
     training = MemoryTrainingStore();
     mic = _FakeMic();

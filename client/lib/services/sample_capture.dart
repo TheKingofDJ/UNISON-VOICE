@@ -59,6 +59,18 @@ class SampleCaptureService {
   /// audio (Art. 7(3): revocation must be as easy as granting). Only real
   /// on→off transitions act — never the initial load or a re-sync. The
   /// database stays open and usable (rows are cleared, not the file).
+  /// Enforces the CURRENT consent state once: a revocation that happened
+  /// while the app was not running (or before this service existed) is
+  /// applied at startup instead of being missed by the edge-triggered
+  /// listener.
+  Future<void> reconcileConsents() async {
+    if (!consents.storeAllowed) {
+      await profileStore.clearSamples();
+    } else if (!consents.recordingsAllowed) {
+      await profileStore.deleteAllAudio();
+    }
+  }
+
   void listenToConsents() {
     // The baseline is the state at registration (after the initial load):
     // only a real on→off transition purges, never the load or a re-sync
