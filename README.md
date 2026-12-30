@@ -304,7 +304,7 @@ v2.1):
 | Cloud ASR | faster-whisper with Whisper large-v3-turbo, adapted per user |
 | Offline ASR | whisper.cpp, initially with a base or small model |
 | Normalization | Phrasebook and constrained candidates first; an LLM only when evaluation justifies it |
-| TTS | German Piper voice (thorsten or kerstin, medium) on the server only, because Piper is GPL; phone system voice proposed for offline mode |
+| TTS | German Piper voices on the server only, because Piper is GPL: kerstin (medium) as the female voice, thorsten (medium) as the male voice; phone system voice proposed for offline mode |
 | Profile store | Local SQLite; server storage only with explicit consent |
 
 ### Assumed end-to-end workflow
