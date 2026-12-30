@@ -16,7 +16,7 @@ parts below are replaced.
 |---|---|---|
 | `ASR_BACKEND` | `fake` | `faster-whisper` (large-v3-turbo, FP16, `beam_size=5`, `vad_filter=False`) |
 | `NORMALIZER_BACKEND` | `fake` | `vllm` (Qwen2.5-7B-Instruct, FP8 W8A8, prefix caching, FP8 KV cache) |
-| `TTS_BACKEND` | `fake` | `piper` (de_DE-thorsten-medium.onnx on CPU, ~72 ms) |
+| `TTS_BACKEND` | `fake` | `piper` (de_DE-kerstin-medium.onnx and de_DE-thorsten-medium.onnx on CPU, ~72 ms for thorsten) |
 
 Only `fake` is implemented: any other value stops the server at start with
 "Unknown … backend". To add one, extend the matching `_build_…` function in
@@ -85,8 +85,11 @@ def synthesize_wav(self, text: str) -> bytes   # 22.05 kHz 16-bit mono WAV
 
 - WAV must carry machine-readable AI-generated metadata (Art. 50) — the fake embeds
   a `LIST/INFO` chunk; keep an equivalent marker in the real implementation.
-- German Piper voices: **thorsten (medium) is the default**, kerstin (medium) is the
-  documented alternative (listening test measured 18.11.2026, team decision open).
+- German Piper voices: **kerstin (medium) is the female voice, thorsten (medium) is the
+  male voice**. Decided by Jonathan on 30.12.2026, see the decision at the top of the
+  Notion page [Hörtest: deutsche Stimmen für die Sprachausgabe](https://app.notion.com/p/41c34fd2e851813caa03ca4554862e86).
+  This covers the server voices only; the offline voice is still open, see
+  [Offline-Stimme im Team entscheiden](https://app.notion.com/p/44534fd2e85181c18d54e8e17e6f75e3).
 - Piper + espeak-ng are GPLv3: **server-side only**. Never bundle in the app.
 
 ## Client contracts (`client/lib/services/`)
