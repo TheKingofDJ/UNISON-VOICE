@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../services/local_store.dart';
 
 /// Consent state for the two separate, unbundled opt-ins (Z-09, GDPR
@@ -103,6 +105,31 @@ class ConsentController {
     await setRecordingsAllowed(false);
     await setSharedAllowed(false);
   }
+
+  /// Unsent consent changes per account (JSON in the profile store): a
+  /// change the server has not confirmed survives a restart and is sent
+  /// before any server state is applied — an offline withdrawal is never
+  /// lost or undone by an older server value.
+  static const _pendingPrefix = 'consent_pending:';
+
+  Future<Map<String, bool>> pendingFor(String account) async {
+    final raw = await _store.setting('$_pendingPrefix$account');
+    if (raw == null || raw.isEmpty) return const {};
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      return decoded.map((key, value) => MapEntry(key, value == true));
+    } on FormatException {
+      return const {}; // unreadable queue: local settings still hold the state
+    }
+  }
+
+  Future<void> recordPending(String account, Map<String, bool> grants) async {
+    final pending = {...await pendingFor(account), ...grants};
+    await _store.setSetting('$_pendingPrefix$account', jsonEncode(pending));
+  }
+
+  Future<void> clearPending(String account) async =>
+      _store.setSetting('$_pendingPrefix$account', '{}');
 
   void _notify() {
     for (final listener in List.of(_listeners)) {
