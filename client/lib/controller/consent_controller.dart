@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../services/local_store.dart';
 
 /// Consent state for the two separate, unbundled opt-ins (Z-09, GDPR
@@ -14,8 +16,10 @@ class ConsentController {
   final List<void Function()> _listeners = [];
 
   /// Set by the app shell when a signed-in user changes a switch: pushes the
-  /// new grants to the account (server-side consent persistence).
-  void Function(Map<String, bool> grants)? onPersist;
+  /// change to the account (server-side consent persistence). The map holds
+  /// ONLY the switches the user changed — except for [forcePersist], which
+  /// reports the full initial decision.
+  void Function(Map<String, bool> changes)? onPersist;
 
   bool get cloudAllowed => _cloud ?? false;
   bool get storeAllowed => _storeAllowed ?? false;
@@ -59,7 +63,7 @@ class ConsentController {
 
   /// Pushes the current grants even without a toggle change (gate
   /// completion) — an all-off decision must persist too.
-  void forcePersist() => onPersist?.call(grants);
+  void forcePersist() => onPersist?.call(_grants());
 
   Map<String, bool> _grants() => {
         'consent_cloud': cloudAllowed,
@@ -72,28 +76,28 @@ class ConsentController {
     _cloud = allowed;
     await _store.setSetting('consent_cloud', allowed ? 'true' : 'false');
     _notify();
-    onPersist?.call(_grants());
+    onPersist?.call({'consent_cloud': allowed});
   }
 
   Future<void> setStoreAllowed(bool allowed) async {
     _storeAllowed = allowed;
     await _store.setSetting('consent_store', allowed ? 'true' : 'false');
     _notify();
-    onPersist?.call(_grants());
+    onPersist?.call({'consent_store': allowed});
   }
 
   Future<void> setRecordingsAllowed(bool allowed) async {
     _recordings = allowed;
     await _store.setSetting('consent_recordings', allowed ? 'true' : 'false');
     _notify();
-    onPersist?.call(_grants());
+    onPersist?.call({'consent_recordings': allowed});
   }
 
   Future<void> setSharedAllowed(bool allowed) async {
     _shared = allowed;
     await _store.setSetting('consent_shared_model', allowed ? 'true' : 'false');
     _notify();
-    onPersist?.call(_grants());
+    onPersist?.call({'consent_shared_model': allowed});
   }
 
   /// Withdraw all opt-ins (settings screen). Stays a decided state.
@@ -103,6 +107,69 @@ class ConsentController {
     await setRecordingsAllowed(false);
     await setSharedAllowed(false);
   }
+
+  /// Unsent WITHDRAWALS per account (JSON in the profile store): a consent
+  /// the user withdrew while offline is queued and sent before any server
+  /// state is applied — never lost, never undone by an older server value.
+  /// A grant is never queued: the server staying off is the safe direction;
+  /// a re-grant removes the queued withdrawal instead.
+  static const _pendingPrefix = consentQueueSettingPrefix;
+
+  /// Queue reads and writes are atomic: concurrent saves (e.g. "withdraw
+  /// all" while me() is slow) must not lose an update between read and write.
+  Future<void> _queueLock = Future.value();
+
+  Future<T> _locked<T>(Future<T> Function() action) {
+    final run = _queueLock.then((_) => action());
+    _queueLock = run.then<void>((_) {}, onError: (_) {});
+    return run;
+  }
+
+  Future<Map<String, bool>> _readPending(String account) async {
+    final raw = await _store.setting('$_pendingPrefix$account');
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      return decoded.map((key, value) => MapEntry(key, value == true));
+    } on FormatException {
+      return {}; // unreadable queue: local settings still hold the state
+    }
+  }
+
+  Future<Map<String, bool>> pendingFor(String account) =>
+      _locked(() => _readPending(account));
+
+  Future<void> recordPending(String account, Map<String, bool> changes) =>
+      _locked(() async {
+        final pending = await _readPending(account);
+        for (final entry in changes.entries) {
+          if (entry.value) {
+            pending.remove(entry.key); // a re-grant cancels the withdrawal
+          } else {
+            pending[entry.key] = false; // only withdrawals are queued
+          }
+        }
+        await _store.setSetting('$_pendingPrefix$account', jsonEncode(pending));
+      });
+
+  /// Clears the queue — [keys] limits it to the entries the server
+  /// confirmed; a newer local change for the same switch stays queued.
+  Future<void> clearPending(String account, {Set<String>? keys}) =>
+      _locked(() async {
+        if (keys == null) {
+          await _store.setSetting('$_pendingPrefix$account', '{}');
+          return;
+        }
+        final pending = await _readPending(account);
+        for (final key in keys) {
+          pending.remove(key);
+        }
+        await _store.setSetting('$_pendingPrefix$account', jsonEncode(pending));
+      });
+
+  /// Account deletion: the account is gone server-side — its queue goes too.
+  Future<void> forgetAccount(String account) => _locked(() =>
+      _store.deleteSetting('$_pendingPrefix$account'));
 
   void _notify() {
     for (final listener in List.of(_listeners)) {

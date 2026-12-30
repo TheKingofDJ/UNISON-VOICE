@@ -26,6 +26,18 @@ class Phrase {
   final bool favourite;
 }
 
+/// The last signed-in account: a consent change made while offline is
+/// queued under it (see ConsentController.pendingFor).
+const lastAccountSettingKey = 'last_account';
+
+/// Prefix of the per-account unsent-consent queues.
+const consentQueueSettingPrefix = 'consent_pending:';
+
+/// Settings that survive [LocalStore.deleteAllData]: a withdrawal made
+/// offline must still reach the server after a local wipe (Art. 7(3)).
+bool survivesDeleteAll(String key) =>
+    key == lastAccountSettingKey || key.startsWith(consentQueueSettingPrefix);
+
 abstract interface class LocalStore {
   Future<void> open();
 
@@ -45,6 +57,7 @@ abstract interface class LocalStore {
 
   Future<String?> setting(String key);
   Future<void> setSetting(String key, String value);
+  Future<void> deleteSetting(String key);
 
   /// GDPR Art. 17: wipe everything with one command.
   Future<void> deleteAllData();
@@ -126,11 +139,19 @@ class InMemoryLocalStore implements LocalStore {
   Future<void> setSetting(String key, String value) async => _settings[key] = value;
 
   @override
+  Future<void> deleteSetting(String key) async => _settings.remove(key);
+
+  @override
   Future<void> deleteAllData() async {
     _glossary.clear();
     _pairs.clear();
     _phrases.clear();
+    final keep = {
+      for (final entry in _settings.entries)
+        if (survivesDeleteAll(entry.key)) entry.key: entry.value,
+    };
     _settings.clear();
+    _settings.addAll(keep);
   }
 
   @override

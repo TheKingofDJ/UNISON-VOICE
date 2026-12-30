@@ -18,6 +18,7 @@ import 'package:sqflite_sqlcipher/sqflite.dart'
 import 'services/training_store.dart';
 import 'services/training_sample.dart';
 import 'services/auth_service.dart';
+import 'services/consent_sync.dart';
 import 'app_settings.dart';
 import 'services/api_config.dart' show apiBaseUrl;
 import 'services/audio_capture.dart';
@@ -39,7 +40,14 @@ import 'ui/talk_screen.dart';
 /// Flutter (no reload, no state loss) and every non-Talk screen has a
 /// visible back button.
 class AppScope extends StatefulWidget {
-  const AppScope({super.key, this.store, this.consent, this.locale, this.player, this.capture});
+  const AppScope(
+      {super.key,
+      this.store,
+      this.consent,
+      this.locale,
+      this.player,
+      this.capture,
+      this.auth});
 
   final LocalStore? store;
   final ConsentController? consent;
@@ -48,6 +56,9 @@ class AppScope extends StatefulWidget {
 
   /// Injectable for tests; null uses the real microphone.
   final AudioCapture? capture;
+
+  /// Injectable for tests; null builds the real service.
+  final AuthService? auth;
 
   @override
   State<AppScope> createState() => _AppScopeState();
@@ -110,23 +121,20 @@ class _AppScopeState extends State<AppScope> {
   /// loadable (offline, empty, error) leaves cloud processing OFF and shows
   /// the review banner — consent is never assumed.
   Future<void> _syncConsentsFromServer() async {
-    final auth = _authService();
-    final signedOut = await auth.me() == null;
-    if (signedOut) {
+    final outcome = await syncConsents(
+      auth: _authService(),
+      consent: consent,
+      store: store,
+    );
+    if (outcome == ConsentSyncOutcome.signedOut) {
       // Logout: drop the live Talk session (releases the microphone).
       _activeTalk?.cancelListening();
       _activeTalk?.dispose();
       _activeTalk = null;
       return;
     }
-    final consents = await auth.fetchConsents();
     if (!mounted) return;
-    if (consents != null && consents.isNotEmpty) {
-      final grants = {
-        for (final c in consents)
-          if (c['key'] is String) c['key'] as String: c['granted'] == true,
-      };
-      consent.applyServerState(grants);
+    if (outcome == ConsentSyncOutcome.applied) {
       // The restored decision counts as decided: a signed-in returning user
       // must not see the consent gate again after a refresh.
       onboardingDone = true;
@@ -151,17 +159,13 @@ class _AppScopeState extends State<AppScope> {
   }
 
   /// Pushes consent changes to the account (signed-in users only).
-  Future<void> _persistConsents(Map<String, bool> grants) async {
-    if (await _authService().me() == null) return;
-    final auth = _authService();
-    await auth.saveConsents([
-      for (final entry in grants.entries)
-        {
-          'key': entry.key,
-          'granted': entry.value,
-          'version': consentVersion,
-        },
-    ]);
+  Future<void> _persistConsents(Map<String, bool> changes) async {
+    await persistConsents(
+      auth: _authService(),
+      consent: consent,
+      store: store,
+      changes: changes,
+    );
   }
 
   Future<void> _initStore() async {
@@ -318,6 +322,9 @@ class _AppScopeState extends State<AppScope> {
               profileStore: _training!,
               pseudonym: _pseudonym,
               onAccountChanged: _syncConsentsFromServer,
+              onLogout: () => onLogout(store),
+              onAccountDeleted: (username) =>
+                  onAccountDeleted(store, consent, username),
               onDataWiped: _onDataWiped,
               wipeTrainingFiles: deleteTrainingArtifacts,
               wipeProfileFiles: _wipeProfileFiles),
@@ -369,7 +376,8 @@ class _AppScopeState extends State<AppScope> {
 
   /// One shared instance: the token cache, logout and consent sync must
   /// never disagree between per-call instances.
-  AuthService _authService() => _auth ??= AuthService(baseUrl: apiBaseUrl.toString());
+  AuthService _authService() =>
+      _auth ??= widget.auth ?? AuthService(baseUrl: apiBaseUrl.toString());
 
 
 

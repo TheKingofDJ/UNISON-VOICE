@@ -32,6 +32,8 @@ class SettingsScreen extends StatefulWidget {
     required this.profileStore,
     required this.pseudonym,
     this.onAccountChanged,
+    this.onLogout,
+    this.onAccountDeleted,
     this.onDataWiped,
     this.wipeTrainingFiles,
     this.wipeProfileFiles,
@@ -47,6 +49,14 @@ class SettingsScreen extends StatefulWidget {
 
   /// Called after a login/logout so the shell can re-sync consent state.
   final VoidCallback? onAccountChanged;
+
+  /// Called after a logout: guest choices must never be queued for the
+  /// previous account (its unsent withdrawals stay).
+  final VoidCallback? onLogout;
+
+  /// Called after the server confirmed an account deletion: that account's
+  /// consent queue and the last-account memory go with it.
+  final Future<void> Function(String username)? onAccountDeleted;
 
   /// Called after a full local wipe so the shell can rebuild its stores.
   final VoidCallback? onDataWiped;
@@ -244,6 +254,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       TextButton(
                         onPressed: () async {
                           await widget.authService.logout();
+                          widget.onLogout?.call();
                           if (mounted) setState(() => _accountName = null);
                         },
                         child: Text(l10n.logout),
@@ -379,6 +390,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await widget.wipeTrainingFiles?.call(); // legacy DB files too
     await widget.consent.withdrawAll(); // still needs the open store
     await widget.store.deleteAllData();
+    await widget.onAccountDeleted?.call(_accountName!); // queue + last_account
     await widget.wipeProfileFiles?.call();
     final keyStore = SecureKeyValueStore();
     await keyStore.delete(keyProfileDbKey);
