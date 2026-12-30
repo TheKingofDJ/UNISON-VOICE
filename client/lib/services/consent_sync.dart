@@ -72,7 +72,6 @@ Future<void> persistConsents({
 /// the newer queue entry wins, and only the values the server confirmed are
 /// cleared.
 Future<void> _saveChain = Future.value();
-
 Future<bool> _serializedSave(
     AuthService auth, List<Map<String, dynamic>> consents) {
   final run = _saveChain.then((_) => auth.saveConsents(consents));
@@ -98,4 +97,17 @@ Future<bool> _pushPending(AuthService auth, ConsentController consent,
     await consent.clearPending(account, keys: confirmed);
   }
   return true;
+}
+
+/// Logout: guest choices must never be queued for the previous account —
+/// the last-account memory goes. Unsent withdrawals for that account stay.
+Future<void> onLogout(LocalStore store) =>
+    store.deleteSetting(lastAccountSettingKey);
+
+/// Account deletion: the account is gone server-side — its queue and the
+/// last-account memory go too.
+Future<void> onAccountDeleted(
+    LocalStore store, ConsentController consent, String account) async {
+  await consent.forgetAccount(account);
+  await store.deleteSetting(lastAccountSettingKey);
 }

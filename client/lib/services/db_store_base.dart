@@ -81,6 +81,10 @@ abstract class DbStoreBase implements LocalStore {
       db.insert('settings', {'key': key, 'value': value}, conflictAlgorithm: ConflictAlgorithm.replace);
 
   @override
+  Future<void> deleteSetting(String key) async =>
+      db.delete('settings', where: 'key = ?', whereArgs: [key]);
+
+  @override
   Future<void> deleteAllData() async {
     await db.delete('glossary');
     await db.delete('correction_pairs');

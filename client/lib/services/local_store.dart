@@ -57,6 +57,7 @@ abstract interface class LocalStore {
 
   Future<String?> setting(String key);
   Future<void> setSetting(String key, String value);
+  Future<void> deleteSetting(String key);
 
   /// GDPR Art. 17: wipe everything with one command.
   Future<void> deleteAllData();
@@ -136,6 +137,9 @@ class InMemoryLocalStore implements LocalStore {
 
   @override
   Future<void> setSetting(String key, String value) async => _settings[key] = value;
+
+  @override
+  Future<void> deleteSetting(String key) async => _settings.remove(key);
 
   @override
   Future<void> deleteAllData() async {

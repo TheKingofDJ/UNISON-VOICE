@@ -322,6 +322,9 @@ class _AppScopeState extends State<AppScope> {
               profileStore: _training!,
               pseudonym: _pseudonym,
               onAccountChanged: _syncConsentsFromServer,
+              onLogout: () => onLogout(store),
+              onAccountDeleted: (username) =>
+                  onAccountDeleted(store, consent, username),
               onDataWiped: _onDataWiped,
               wipeTrainingFiles: deleteTrainingArtifacts,
               wipeProfileFiles: _wipeProfileFiles),

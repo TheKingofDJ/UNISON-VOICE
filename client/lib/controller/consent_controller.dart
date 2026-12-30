@@ -108,41 +108,68 @@ class ConsentController {
     await setSharedAllowed(false);
   }
 
-  /// Unsent consent changes per account (JSON in the profile store): a
-  /// change the server has not confirmed survives a restart and is sent
-  /// before any server state is applied — an offline withdrawal is never
-  /// lost or undone by an older server value.
+  /// Unsent WITHDRAWALS per account (JSON in the profile store): a consent
+  /// the user withdrew while offline is queued and sent before any server
+  /// state is applied — never lost, never undone by an older server value.
+  /// A grant is never queued: the server staying off is the safe direction;
+  /// a re-grant removes the queued withdrawal instead.
   static const _pendingPrefix = consentQueueSettingPrefix;
 
-  Future<Map<String, bool>> pendingFor(String account) async {
+  /// Queue reads and writes are atomic: concurrent saves (e.g. "withdraw
+  /// all" while me() is slow) must not lose an update between read and write.
+  Future<void> _queueLock = Future.value();
+
+  Future<T> _locked<T>(Future<T> Function() action) {
+    final run = _queueLock.then((_) => action());
+    _queueLock = run.then<void>((_) {}, onError: (_) {});
+    return run;
+  }
+
+  Future<Map<String, bool>> _readPending(String account) async {
     final raw = await _store.setting('$_pendingPrefix$account');
-    if (raw == null || raw.isEmpty) return const {};
+    if (raw == null || raw.isEmpty) return {};
     try {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
       return decoded.map((key, value) => MapEntry(key, value == true));
     } on FormatException {
-      return const {}; // unreadable queue: local settings still hold the state
+      return {}; // unreadable queue: local settings still hold the state
     }
   }
 
-  Future<void> recordPending(String account, Map<String, bool> grants) async {
-    final pending = {...await pendingFor(account), ...grants};
-    await _store.setSetting('$_pendingPrefix$account', jsonEncode(pending));
-  }
+  Future<Map<String, bool>> pendingFor(String account) =>
+      _locked(() => _readPending(account));
+
+  Future<void> recordPending(String account, Map<String, bool> changes) =>
+      _locked(() async {
+        final pending = await _readPending(account);
+        for (final entry in changes.entries) {
+          if (entry.value) {
+            pending.remove(entry.key); // a re-grant cancels the withdrawal
+          } else {
+            pending[entry.key] = false; // only withdrawals are queued
+          }
+        }
+        await _store.setSetting('$_pendingPrefix$account', jsonEncode(pending));
+      });
 
   /// Clears the queue — [keys] limits it to the entries the server
   /// confirmed; a newer local change for the same switch stays queued.
-  Future<void> clearPending(String account, {Set<String>? keys}) async {
-    if (keys == null) {
-      await _store.setSetting('$_pendingPrefix$account', '{}');
-      return;
-    }
-    final pending = await pendingFor(account);
-    for (final key in keys) {
-      pending.remove(key);
-    }
-    await _store.setSetting('$_pendingPrefix$account', jsonEncode(pending));
-  }
+  Future<void> clearPending(String account, {Set<String>? keys}) =>
+      _locked(() async {
+        if (keys == null) {
+          await _store.setSetting('$_pendingPrefix$account', '{}');
+          return;
+        }
+        final pending = await _readPending(account);
+        for (final key in keys) {
+          pending.remove(key);
+        }
+        await _store.setSetting('$_pendingPrefix$account', jsonEncode(pending));
+      });
+
+  /// Account deletion: the account is gone server-side — its queue goes too.
+  Future<void> forgetAccount(String account) => _locked(() =>
+      _store.deleteSetting('$_pendingPrefix$account'));
 
   void _notify() {
     for (final listener in List.of(_listeners)) {
