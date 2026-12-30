@@ -85,7 +85,13 @@ abstract class DbStoreBase implements LocalStore {
     await db.delete('glossary');
     await db.delete('correction_pairs');
     await db.delete('phrases');
-    await db.delete('settings');
+    // The unsent consent queue and the last account survive: a withdrawal
+    // made offline must still reach the server after a local wipe.
+    await db.delete(
+      'settings',
+      where: 'key != ? AND key NOT LIKE ?',
+      whereArgs: [lastAccountSettingKey, '$consentQueueSettingPrefix%'],
+    );
   }
 
   @override

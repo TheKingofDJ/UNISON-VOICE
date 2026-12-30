@@ -124,6 +124,7 @@ class _AppScopeState extends State<AppScope> {
     final outcome = await syncConsents(
       auth: _authService(),
       consent: consent,
+      store: store,
     );
     if (outcome == ConsentSyncOutcome.signedOut) {
       // Logout: drop the live Talk session (releases the microphone).
@@ -158,12 +159,12 @@ class _AppScopeState extends State<AppScope> {
   }
 
   /// Pushes consent changes to the account (signed-in users only).
-  Future<void> _persistConsents(Map<String, bool> grants) async {
+  Future<void> _persistConsents(Map<String, bool> changes) async {
     await persistConsents(
       auth: _authService(),
       consent: consent,
       store: store,
-      grants: grants,
+      changes: changes,
     );
   }
 

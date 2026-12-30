@@ -17,10 +17,6 @@ enum ConsentSyncOutcome {
   unavailable,
 }
 
-/// The setting that remembers the last signed-in account, so a consent
-/// change made while offline is still queued for that account.
-const lastAccountSettingKey = 'last_account';
-
 /// Restores the account's consent choices after login/refresh.
 ///
 /// Unsent local changes are sent BEFORE the account is read, and still-
@@ -29,16 +25,16 @@ const lastAccountSettingKey = 'last_account';
 Future<ConsentSyncOutcome> syncConsents({
   required AuthService auth,
   required ConsentController consent,
+  required LocalStore store,
 }) async {
   final username = await auth.me();
   if (username == null) return ConsentSyncOutcome.signedOut;
+  // Remember the account on EVERY successful sync (login, refresh): a
+  // withdrawal made later while offline must know where it belongs.
+  await store.setSetting(lastAccountSettingKey, username);
   final pending = await consent.pendingFor(username);
   if (pending.isNotEmpty) {
-    final ok = await auth.saveConsents([
-      for (final entry in pending.entries)
-        {'key': entry.key, 'granted': entry.value, 'version': consentVersion},
-    ]);
-    if (ok) await consent.clearPending(username);
+    await _pushPending(auth, consent, username, pending);
   }
   final consents = await auth.fetchConsents();
   if (consents != null && consents.isNotEmpty) {
@@ -60,7 +56,7 @@ Future<void> persistConsents({
   required AuthService auth,
   required ConsentController consent,
   required LocalStore store,
-  required Map<String, bool> grants,
+  required Map<String, bool> changes,
 }) async {
   final signedIn = await auth.me();
   final account = signedIn ?? await store.setting(lastAccountSettingKey);
@@ -68,10 +64,38 @@ Future<void> persistConsents({
   if (signedIn != null) {
     await store.setSetting(lastAccountSettingKey, signedIn);
   }
-  await consent.recordPending(account, grants);
-  final ok = await auth.saveConsents([
-    for (final entry in grants.entries)
+  await consent.recordPending(account, changes);
+  await _pushPending(auth, consent, account, changes);
+}
+
+/// One consent save at a time: a slow first save must not race a newer one —
+/// the newer queue entry wins, and only the values the server confirmed are
+/// cleared.
+Future<void> _saveChain = Future.value();
+
+Future<bool> _serializedSave(
+    AuthService auth, List<Map<String, dynamic>> consents) {
+  final run = _saveChain.then((_) => auth.saveConsents(consents));
+  _saveChain = run.then<void>((_) {}, onError: (_) {});
+  return run;
+}
+
+/// Sends [pending] and, on success, clears exactly the queue entries the
+/// server confirmed — a newer local change for the same switch stays queued.
+Future<bool> _pushPending(AuthService auth, ConsentController consent,
+    String account, Map<String, bool> pending) async {
+  final ok = await _serializedSave(auth, [
+    for (final entry in pending.entries)
       {'key': entry.key, 'granted': entry.value, 'version': consentVersion},
   ]);
-  if (ok) await consent.clearPending(account); // the server knows the state
+  if (!ok) return false;
+  final current = await consent.pendingFor(account);
+  final confirmed = {
+    for (final entry in pending.entries)
+      if (current[entry.key] == entry.value) entry.key,
+  };
+  if (confirmed.isNotEmpty) {
+    await consent.clearPending(account, keys: confirmed);
+  }
+  return true;
 }

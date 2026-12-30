@@ -16,8 +16,10 @@ class ConsentController {
   final List<void Function()> _listeners = [];
 
   /// Set by the app shell when a signed-in user changes a switch: pushes the
-  /// new grants to the account (server-side consent persistence).
-  void Function(Map<String, bool> grants)? onPersist;
+  /// change to the account (server-side consent persistence). The map holds
+  /// ONLY the switches the user changed — except for [forcePersist], which
+  /// reports the full initial decision.
+  void Function(Map<String, bool> changes)? onPersist;
 
   bool get cloudAllowed => _cloud ?? false;
   bool get storeAllowed => _storeAllowed ?? false;
@@ -61,7 +63,7 @@ class ConsentController {
 
   /// Pushes the current grants even without a toggle change (gate
   /// completion) — an all-off decision must persist too.
-  void forcePersist() => onPersist?.call(grants);
+  void forcePersist() => onPersist?.call(_grants());
 
   Map<String, bool> _grants() => {
         'consent_cloud': cloudAllowed,
@@ -74,28 +76,28 @@ class ConsentController {
     _cloud = allowed;
     await _store.setSetting('consent_cloud', allowed ? 'true' : 'false');
     _notify();
-    onPersist?.call(_grants());
+    onPersist?.call({'consent_cloud': allowed});
   }
 
   Future<void> setStoreAllowed(bool allowed) async {
     _storeAllowed = allowed;
     await _store.setSetting('consent_store', allowed ? 'true' : 'false');
     _notify();
-    onPersist?.call(_grants());
+    onPersist?.call({'consent_store': allowed});
   }
 
   Future<void> setRecordingsAllowed(bool allowed) async {
     _recordings = allowed;
     await _store.setSetting('consent_recordings', allowed ? 'true' : 'false');
     _notify();
-    onPersist?.call(_grants());
+    onPersist?.call({'consent_recordings': allowed});
   }
 
   Future<void> setSharedAllowed(bool allowed) async {
     _shared = allowed;
     await _store.setSetting('consent_shared_model', allowed ? 'true' : 'false');
     _notify();
-    onPersist?.call(_grants());
+    onPersist?.call({'consent_shared_model': allowed});
   }
 
   /// Withdraw all opt-ins (settings screen). Stays a decided state.
@@ -110,7 +112,7 @@ class ConsentController {
   /// change the server has not confirmed survives a restart and is sent
   /// before any server state is applied — an offline withdrawal is never
   /// lost or undone by an older server value.
-  static const _pendingPrefix = 'consent_pending:';
+  static const _pendingPrefix = consentQueueSettingPrefix;
 
   Future<Map<String, bool>> pendingFor(String account) async {
     final raw = await _store.setting('$_pendingPrefix$account');
@@ -128,8 +130,19 @@ class ConsentController {
     await _store.setSetting('$_pendingPrefix$account', jsonEncode(pending));
   }
 
-  Future<void> clearPending(String account) async =>
-      _store.setSetting('$_pendingPrefix$account', '{}');
+  /// Clears the queue — [keys] limits it to the entries the server
+  /// confirmed; a newer local change for the same switch stays queued.
+  Future<void> clearPending(String account, {Set<String>? keys}) async {
+    if (keys == null) {
+      await _store.setSetting('$_pendingPrefix$account', '{}');
+      return;
+    }
+    final pending = await pendingFor(account);
+    for (final key in keys) {
+      pending.remove(key);
+    }
+    await _store.setSetting('$_pendingPrefix$account', jsonEncode(pending));
+  }
 
   void _notify() {
     for (final listener in List.of(_listeners)) {
