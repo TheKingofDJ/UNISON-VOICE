@@ -10,13 +10,11 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:unison_voice/app_router.dart';
 import 'package:unison_voice/controller/consent_controller.dart';
-import 'package:unison_voice/l10n/app_localizations.dart';
 import 'package:unison_voice/services/audio_capture.dart';
 import 'package:unison_voice/services/local_store.dart' show InMemoryLocalStore;
 import 'package:unison_voice/services/training_store.dart';
@@ -45,18 +43,6 @@ class _FakeMic implements AudioCapture {
     _timer = null;
   }
 }
-
-Widget _wrap(Widget child) => MaterialApp(
-      locale: const Locale('de'),
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: const [Locale('de'), Locale('en')],
-      home: child,
-    );
 
 const _token = 'a1b2c3d4e5f60718293a4b5c6d7e8f90'; // 32 hex chars
 
