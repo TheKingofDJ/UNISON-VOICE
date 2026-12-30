@@ -72,6 +72,10 @@ abstract interface class PersonalProfileStore {
   Future<void> saveAudio(String sampleId, Uint8List pcm);
   Future<Uint8List?> loadAudio(String sampleId);
   Future<void> deleteAllAudio();
+
+  /// Clears samples and audio rows but keeps the database open and usable —
+  /// for consent withdrawals (the app continues after a revocation).
+  Future<void> clearSamples();
 }
 
 /// Retention limit per user (oldest deleted first).

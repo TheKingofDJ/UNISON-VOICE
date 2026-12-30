@@ -160,6 +160,9 @@ class _FakeTrainingStore implements PersonalProfileStore {
   Future<void> deleteAllAudio() async {}
 
   @override
+  Future<void> clearSamples() async {}
+
+  @override
   Future<void> deleteAll() async {}
 
 

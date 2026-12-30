@@ -63,6 +63,9 @@ class MemoryProfileStore implements PersonalProfileStore {
   Future<void> deleteAllAudio() async {}
 
   @override
+  Future<void> clearSamples() async {}
+
+  @override
   Future<void> deleteAll() async {
     stored.clear();
     audio.clear();

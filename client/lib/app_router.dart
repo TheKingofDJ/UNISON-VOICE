@@ -22,6 +22,7 @@ import 'app_settings.dart';
 import 'services/api_config.dart' show apiBaseUrl;
 import 'services/audio_capture.dart';
 import 'services/device_identity.dart';
+import 'services/sample_capture.dart';
 import 'services/session.dart';
 import 'services/wav_player.dart';
 import 'ui/about_screen.dart';
@@ -39,7 +40,7 @@ import 'ui/talk_screen.dart';
 /// Flutter (no reload, no state loss) and every non-Talk screen has a
 /// visible back button.
 class AppScope extends StatefulWidget {
-  const AppScope({super.key, this.store, this.consent, this.locale, this.player, this.capture});
+  const AppScope({super.key, this.store, this.consent, this.locale, this.player, this.capture, this.training});
 
   final LocalStore? store;
   final ConsentController? consent;
@@ -48,6 +49,9 @@ class AppScope extends StatefulWidget {
 
   /// Injectable for tests; null uses the real microphone.
   final AudioCapture? capture;
+
+  /// Injectable training store for tests; null opens the real one.
+  final PersonalProfileStore? training;
 
   @override
   State<AppScope> createState() => _AppScopeState();
@@ -59,6 +63,7 @@ class _AppScopeState extends State<AppScope> {
   ConsentController? _consent;
   LocaleController? _locale;
   TalkController? _activeTalk;
+  SampleCaptureService? _capture;
   Object? _storeError;
   AuthService? _auth;
   PersonalProfileStore? _training;
@@ -212,7 +217,15 @@ class _AppScopeState extends State<AppScope> {
               'using the memory store for this session.');
         }
       }
-      _training = training ?? MemoryTrainingStore();
+      _training = widget.training ?? training ?? MemoryTrainingStore();
+      // One capture service for the whole app: it watches the consent
+      // controller and stores confirmed output with its audio.
+      _capture = SampleCaptureService(
+        profileStore: _training!,
+        consents: _consent!,
+        pseudonym: _pseudonym,
+      );
+      _capture!.listenToConsents();
       // The device token drives the WebSocket session and the training
       // pseudonym — one identity, derived in one place. Guarded separately:
       // a platform-channel failure must never block the settings above.
@@ -345,12 +358,26 @@ class _AppScopeState extends State<AppScope> {
               mode: talk.outputMode,
               player: player,
               onSpeak: (text) async {
+                // Save the confirmed output once per turn, with the turn's
+                // audio — concurrently, never delaying Speak (Z-20).
+                final pcm = talk.takeTurnPcm();
+                // ignore: avoid_print
+                print('DBG onSpeak pcm=${pcm?.length} turn=${talk.turn} '
+                    'capture=$_capture');
+                unawaited(_capture!.onConfirmed(result.raw, text,
+                    turnId: talk.turn, utterancePcm: pcm));
                 // v2.1 round trip: the bytes play through the WavPlayer.
                 return talk.synthesize(text);
               },
               onStopPlatformVoice: () => talk.stopPlayback(),
-              onCancel: () => router.pop(),
-              onBack: () => router.pop(),
+              onCancel: () {
+                talk.discardTurnPcm(); // Cancel: the audio is not saved
+                router.pop();
+              },
+              onBack: () {
+                talk.discardTurnPcm();
+                router.pop();
+              },
             );
           },
         ),
